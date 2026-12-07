@@ -1,5 +1,4 @@
-# COR/PMS publication package
-
+# Cortisol and Premenstrual Disorders: Open Data and Analysis Code
 This repository contains the data and analysis code accompanying the following manuscript:
 
 > **Bencker et al.**  
