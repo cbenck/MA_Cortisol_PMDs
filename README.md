@@ -1,7 +1,14 @@
 # COR/PMS publication package
 
-This repository contains the data and analysis code for the publication *'Cortisol activity and cortisol stress response in premenstrual disorders: a systematic review and meta-analysis'*. It is self-contained: the analysis notebook reads only the CSV files in `data/` and calculates effect sizes, sampling variances, quality indices, models, and figures during the run.
-by Bencker et al.
+This repository contains the data and analysis code accompanying the following manuscript:
+
+> **Bencker et al.**  
+> *Cortisol activity and cortisol stress response in premenstrual disorders: A systematic review and meta-analysis*
+
+**Date:** December 7, 2026  
+**Author:** Celine Bencker  
+**Contact:** celine.bencker@univie.ac.at  
+**License:** CC BY 4.0 (data and analysis code)
 
 ## Contents
 
