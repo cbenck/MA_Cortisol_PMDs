@@ -1,0 +1,141 @@
+domain,study_id,author,publication_year,quality_item,quality_component,judgement_original,judgement_used,applicable,item_maximum,excluded_from_denominator,points_awarded
+pharmacological challenge,#40,Zou,2025,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+pharmacological challenge,#40,Zou,2025,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,MC: Hormonal contraception,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#40,Zou,2025,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#40,Zou,2025,Cort design (basal): Repeated sampling over consecutive days,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#40,Zou,2025,Cort design (CAR): Related to awakening time,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#40,Zou,2025,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+pharmacological challenge,#40,Zou,2025,Cort accuracy (urine): Volume assessment,cortisol,low,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#40,Zou,2025,Cort accuracy (urine): Creatinine assessment,cortisol,low,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#40,Zou,2025,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: Lifetime trauma,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#40,Zou,2025,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#40,Zou,2025,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#40,Zou,2025,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+pharmacological challenge,#46,Segebladh,2013,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#46,Segebladh,2013,Cort design (CAR): Related to awakening time,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#46,Segebladh,2013,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+pharmacological challenge,#46,Segebladh,2013,Cort accuracy (urine): Volume assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#46,Segebladh,2013,Cort accuracy (urine): Creatinine assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#46,Segebladh,2013,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#46,Segebladh,2013,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,"General: Methods, Reproducibility",study,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+pharmacological challenge,#61,Lombardi,2004,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,MC: Gynecologic conditions / surgeries,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#61,Lombardi,2004,Cort design (CAR): Related to awakening time,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#61,Lombardi,2004,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+pharmacological challenge,#61,Lombardi,2004,Cort accuracy (urine): Volume assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#61,Lombardi,2004,Cort accuracy (urine): Creatinine assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#61,Lombardi,2004,Cort state: Confounding influences,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort state: Medication affecting HPA axis,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort state (blood): Acute stress reaction to venipuncture,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#61,Lombardi,2004,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+pharmacological challenge,#338,Rabin,1990,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,MC: Hormonal contraception,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,MC: Regularity of menstrual cycles,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort design (basal): Repeated sampling over consecutive days,cortisol,low,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#338,Rabin,1990,Cort design (CAR): Related to awakening time,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#338,Rabin,1990,Cort design: Defined time point of sampling,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort accuracy: Instructions for adherence to time,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort accuracy (urine): Volume assessment,cortisol,high,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#338,Rabin,1990,Cort accuracy (urine): Creatinine assessment,cortisol,high,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#338,Rabin,1990,Cort state: Confounding influences,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort state: Medication affecting HPA axis,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,unclear,TRUE,1,TRUE,0
+pharmacological challenge,#338,Rabin,1990,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#338,Rabin,1990,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#338,Rabin,1990,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,General: Eligibility criteria,study,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,PMS: Prospective assessment,pmd,unclear,unclear,TRUE,2,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort design (basal): Repeated sampling over consecutive days,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort design (CAR): Related to awakening time,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort accuracy (urine): Volume assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort accuracy (urine): Creatinine assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+pharmacological challenge,#393,Facchinetti,1994,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1

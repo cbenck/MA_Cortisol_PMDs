@@ -1,0 +1,4866 @@
+---
+title: "Analysis Code for 'Cortisol activity and cortisol stress response in premenstrual disorders: a systematic review and meta-analysis'"
+author: "Celine Bencker"
+date: "2026-12-07"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    code_folding: show
+    df_print: paged
+---
+
+# Setup and packages
+```{r setup, message=FALSE, warning=FALSE}
+# Check that all required packages are installed before doing any analysis
+required_packages <- c(
+  "tidyverse", "metafor", "dmetar",
+  "metaviz", "knitr", "gridExtra"
+)
+
+missing_packages <- required_packages[
+  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
+]
+if (length(missing_packages)) {
+  stop(
+    "Install the following packages before rendering: ",
+    paste(missing_packages, collapse = ", ")
+  )
+}
+
+# Load all required packages
+library(tidyverse)
+library(metafor)
+library(dmetar)
+library(metaviz)
+library(knitr)
+
+# Set consistent display options
+options(
+  digits = 3,
+  dplyr.summarise.inform = FALSE,
+  knitr.kable.NA = ""
+)
+
+# Apply the same output and figure settings to all code sections
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.align = "center",
+  fig.width = 9,
+  fig.height = 6
+)
+
+# Info on R version and package versions used for this analysis
+sessionInfo()
+```
+
+### Helper functions
+```{r internal-functions, include=FALSE}
+# Count independent studies, participants, and effect sizes in an analysis dataset
+analysis_descriptives <- function(data) {
+  # Count each sample only once, even when the study contributes several effects
+  participants <- data %>%
+    distinct(study_id, analysis_sample_size) %>%
+    group_by(study_id) %>%
+    summarise(n = max(analysis_sample_size, na.rm = TRUE), .groups = "drop") %>%
+    mutate(n = if_else(is.infinite(n), NA_real_, n))
+  tibble(
+    studies = n_distinct(data$study_id),
+    participants = sum(participants$n, na.rm = TRUE),
+    effect_sizes = nrow(data)
+  )
+}
+
+# Convert cycle-phases into symptomatic and non-symptomatic windows
+add_cycle_window <- function(data) {
+  data %>%
+    mutate(
+      cycle_phase_standardized = cycle_phase %>%
+        str_to_lower() %>%
+        str_squish() %>%
+        str_replace_all("[- ]+", "_"),
+      moderator_symptom_phase = case_when(
+        str_detect(cycle_phase_standardized, "luteal") ~ "symptomatic",
+        cycle_phase_standardized %in% c("perimenstrual", "premenstrual") ~
+          "symptomatic",
+        str_detect(cycle_phase_standardized, "follicular") ~ "non-symptomatic",
+        cycle_phase_standardized %in% c(
+          "menstrual", "ovulatory", "peri_ovulatory", "postmenstrual"
+        ) ~ "non-symptomatic",
+        TRUE ~ NA_character_
+      )
+    )
+}
+
+# FOREST PLOTS
+# Adapted for three-level meta-analyses from Fernández-Castilla et al. (2020).
+# Create a study-level forest plot for a three-level meta-analysis.
+#
+# Each study is represented by one pooled point estimate and two precision intervals. 
+# The black interval comes from a study-specific random-effects synthesis and therefore reflects both the number of effect sizes and their variability. 
+# The grey interval uses the sampling variances only.
+# The blue diamond and dashed line represent the pooled effect from the supplied three-level model.
+create_multilevel_forest_plot <- function(
+    data,
+    model,
+    study_id,
+    yi,
+    vi,
+    author,
+    year,
+    title,
+    x_label,
+    direction_left,
+    direction_right,
+    order_by_year = TRUE,
+    newmods = NULL,
+    digits = 2L,
+    diamond_colour = "#0066CC",
+    summary_line_colour = "#0066CC",
+    title_size = 15) {
+
+  if (length(digits) != 1L || is.na(digits) || digits < 0L) {
+    stop("`digits` must be one non-negative integer.")
+  }
+  digits <- as.integer(digits)
+
+  required_columns <- c(study_id, yi, vi, author, year)
+  missing_columns <- setdiff(required_columns, names(data))
+
+  if (length(missing_columns) > 0L) {
+    stop(
+      "Missing columns for multilevel forest plot: ",
+      paste(missing_columns, collapse = ", ")
+    )
+  }
+
+  plot_data <- data[
+    is.finite(data[[yi]]) &
+      is.finite(data[[vi]]) &
+      data[[vi]] > 0 &
+      !is.na(data[[study_id]]),
+    ,
+    drop = FALSE
+  ]
+
+  if (nrow(plot_data) == 0L) {
+    stop("No complete effect sizes are available for the forest plot.")
+  }
+
+  between_study_variance <- if (length(model$sigma2) >= 1L) {
+    as.numeric(model$sigma2[1])
+  } else {
+    0
+  }
+
+  within_study_variance <- if (length(model$sigma2) >= 2L) {
+    as.numeric(model$sigma2[2])
+  } else {
+    0
+  }
+
+  if (!is.finite(between_study_variance) || between_study_variance < 0) {
+    between_study_variance <- 0
+  }
+
+  if (!is.finite(within_study_variance) || within_study_variance < 0) {
+    within_study_variance <- 0
+  }
+
+  study_indices <- split(
+    seq_len(nrow(plot_data)),
+    as.character(plot_data[[study_id]])
+  )
+
+  study_summary <- lapply(study_indices, function(index) {
+    study_data <- plot_data[index, , drop = FALSE]
+    effects <- as.numeric(study_data[[yi]])
+    variances <- as.numeric(study_data[[vi]])
+
+    # Match the earlier multilevel forest-plot convention: the thin grey line
+    # is centred on the study estimate and uses the median sampling SE of the
+    # effect sizes reported by that study.
+    sampling_se <- stats::median(sqrt(variances))
+
+    if (length(effects) == 1L) {
+      study_estimate <- effects[1]
+      total_se <- sqrt(variances[1])
+      study_weight <- 1 / variances[1]
+    } else {
+      study_model <- metafor::rma.uni(
+        yi = effects,
+        vi = variances,
+        method = "REML",
+        test = "t"
+      )
+      study_estimate <- as.numeric(study_model$b[1])
+      total_se <- as.numeric(study_model$se[1])
+
+      precision_diagonal <- 1 / (variances + within_study_variance)
+      precision_matrix <- diag(precision_diagonal)
+      precision_outer <- tcrossprod(precision_diagonal)
+
+      shrinkage <- if (between_study_variance > 0) {
+        1 / (
+          (1 / between_study_variance) +
+            sum(precision_diagonal)
+        )
+      } else {
+        0
+      }
+
+      multilevel_precision <-
+        precision_matrix - shrinkage * precision_outer
+      design_matrix <- matrix(1, nrow = length(effects), ncol = 1)
+      study_variance <- as.numeric(
+        solve(
+          t(design_matrix) %*%
+            multilevel_precision %*%
+            design_matrix
+        )
+      )
+      study_weight <- 1 / study_variance
+    }
+
+    data.frame(
+      study_id = as.character(study_data[[study_id]][1]),
+      study_label = paste(
+        as.character(study_data[[author]][1]),
+        as.character(study_data[[year]][1])
+      ),
+      year = suppressWarnings(as.numeric(as.character(study_data[[year]][1]))),
+      estimate = study_estimate,
+      total_lower = study_estimate - 1.96 * total_se,
+      total_upper = study_estimate + 1.96 * total_se,
+      sampling_lower = study_estimate - 1.96 * sampling_se,
+      sampling_upper = study_estimate + 1.96 * sampling_se,
+      study_weight = study_weight,
+      n_effects = length(effects),
+      stringsAsFactors = FALSE
+    )
+  })
+
+  study_summary <- do.call(rbind, study_summary)
+
+  if (isTRUE(order_by_year)) {
+    study_summary <- study_summary[
+      order(study_summary$year, study_summary$study_label),
+      ,
+      drop = FALSE
+    ]
+  } else {
+    study_summary <- study_summary[
+      order(study_summary$study_label),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  study_summary$plot_y <- rev(seq_len(nrow(study_summary))) + 1
+  study_summary$weight <- study_summary$study_weight
+
+  # For a moderator model, predict the phase mean and its CI using the full
+  # coefficient covariance matrix (including intercept-slope covariance).
+  if (is.null(newmods) && model$p > 1L) {
+    stop("Supply newmods when plotting a model with moderators.")
+  }
+  pooled <- if (is.null(newmods)) predict(model) else predict(model, newmods = newmods)
+  stopifnot(length(pooled$pred) == 1L)
+  pooled_estimate <- as.numeric(pooled$pred)
+  pooled_lower <- as.numeric(pooled$ci.lb)
+  pooled_upper <- as.numeric(pooled$ci.ub)
+
+  plotted_bounds <- c(
+    study_summary$total_lower,
+    study_summary$total_upper,
+    study_summary$sampling_lower,
+    study_summary$sampling_upper,
+    pooled_lower,
+    pooled_upper,
+    0
+  )
+  x_min <- floor((min(plotted_bounds, na.rm = TRUE) - 0.10) * 2) / 2
+  x_max <- ceiling((max(plotted_bounds, na.rm = TRUE) + 0.25) * 2) / 2
+  x_break_step <- if ((x_max - x_min) > 4) 1 else 0.5
+  x_breaks <- seq(
+    ceiling(x_min / x_break_step) * x_break_step,
+    floor(x_max / x_break_step) * x_break_step,
+    by = x_break_step
+  )
+
+  summary_diamond <- data.frame(
+    x = c(pooled_lower, pooled_estimate, pooled_upper, pooled_estimate),
+    y = c(0.8, 0.65, 0.8, 0.95)
+  )
+
+  effect_size_expression <- if (grepl("Hedges", x_label, fixed = TRUE)) {
+    quote("Hedges'" ~ italic(g))
+  } else {
+    quote("Morris'" ~ italic(g)[PPC2])
+  }
+
+  axis_effect_expression <- if (
+    grepl("peak minus recovery", x_label, fixed = TRUE)
+  ) {
+    bquote(.(effect_size_expression) ~ "for peak minus recovery")
+  } else {
+    effect_size_expression
+  }
+
+  format_effect <- function(x) formatC(x, format = "f", digits = digits)
+  subtitle_expression <- bquote(
+    .(effect_size_expression) == .(format_effect(pooled_estimate)) *
+      ", 95% CI [" * .(format_effect(pooled_lower)) *
+      ", " * .(format_effect(pooled_upper)) * "]"
+  )
+
+  x_axis_expression <- bquote(
+    atop(
+      .(axis_effect_expression),
+      .(direction_left) ~
+        phantom(0) %<-% phantom(0) ~
+        phantom(0) %->% phantom(0) ~
+        .(direction_right)
+    )
+  )
+
+  ggplot2::ggplot(study_summary) +
+    ggplot2::geom_vline(
+      xintercept = 0,
+      colour = "black",
+      linewidth = 0.6
+    ) +
+    ggplot2::geom_vline(
+      xintercept = pooled_estimate,
+      colour = summary_line_colour,
+      linetype = 4,
+      linewidth = 0.7
+    ) +
+    ggplot2::geom_errorbar(
+      ggplot2::aes(
+        y = plot_y,
+        xmin = sampling_lower,
+        xmax = sampling_upper
+      ),
+      orientation = "y",
+      width = 0.18,
+      linewidth = 0.6,
+      colour = "grey65"
+    ) +
+    ggplot2::geom_errorbar(
+      ggplot2::aes(
+        y = plot_y,
+        xmin = total_lower,
+        xmax = total_upper
+      ),
+      orientation = "y",
+      width = 0.10,
+      linewidth = 1.0,
+      colour = "black"
+    ) +
+    ggplot2::geom_point(
+      ggplot2::aes(x = estimate, y = plot_y, size = weight),
+      shape = 15,
+      colour = "black"
+    ) +
+    ggplot2::geom_polygon(
+      data = summary_diamond,
+      ggplot2::aes(x = x, y = y),
+      inherit.aes = FALSE,
+      fill = diamond_colour,
+      colour = diamond_colour
+    ) +
+    ggplot2::geom_text(
+      data = study_summary,
+      ggplot2::aes(
+        x = x_max,
+        y = plot_y,
+        label = paste0("J = ", n_effects)
+      ),
+      inherit.aes = FALSE,
+      hjust = 1.05,
+      size = 4,
+      colour = "black"
+    ) +
+    ggplot2::scale_y_continuous(
+      breaks = c(0.8, study_summary$plot_y),
+      labels = c("Summary", study_summary$study_label),
+      expand = ggplot2::expansion(add = c(0.5, 0.7))
+    ) +
+    ggplot2::scale_x_continuous(
+      limits = c(x_min, x_max),
+      breaks = x_breaks,
+      expand = ggplot2::expansion(mult = c(0, 0))
+    ) +
+    ggplot2::scale_size_area(max_size = 6, guide = "none") +
+    ggplot2::labs(
+      title = title,
+      subtitle = subtitle_expression,
+      x = x_axis_expression,
+      y = NULL
+    ) +
+    ggplot2::coord_cartesian(clip = "off") +
+    ggplot2::theme_classic(base_size = 13) +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "bold", size = title_size),
+      plot.subtitle = ggplot2::element_text(size = 12.5),
+      axis.ticks.y = ggplot2::element_blank(),
+      axis.line.y = ggplot2::element_blank(),
+      axis.text.y = ggplot2::element_text(
+        colour = "black",
+        hjust = 0,
+        size = 11.5
+      ),
+      axis.text.x = ggplot2::element_text(size = 11.5),
+      axis.title.x = ggplot2::element_text(
+        size = 12.5,
+        margin = ggplot2::margin(t = 6)
+      ),
+      legend.position = "none",
+      plot.margin = ggplot2::margin(5.5, 30, 5.5, 5.5)
+    )
+}
+
+# Combine the two cycle-window forest plots in the same vertical layout used
+# in the earlier meta-analysis. arrangeGrob() returns a reusable grob, so the
+# combined figure can be printed in the R Markdown document and saved by
+# ggplot2::ggsave().
+combine_cycle_window_forest_plots <- function(
+    non_symptomatic_plot,
+    symptomatic_plot,
+    overall_summary_plot = NULL,
+    panel_heights = NULL) {
+  if (!is.null(overall_summary_plot)) {
+    if (is.null(panel_heights)) {
+      panel_heights <- c(0.55, 1, 1)
+    }
+    if (length(panel_heights) != 3L || any(!is.finite(panel_heights)) ||
+        any(panel_heights <= 0)) {
+      stop("`panel_heights` must contain three positive finite values.")
+    }
+    return(gridExtra::arrangeGrob(
+      overall_summary_plot,
+      non_symptomatic_plot,
+      symptomatic_plot,
+      ncol = 1,
+      heights = panel_heights
+    ))
+  }
+
+  gridExtra::arrangeGrob(
+    non_symptomatic_plot,
+    symptomatic_plot,
+    ncol = 1,
+    heights = c(1, 1)
+  )
+}
+
+# Use a common physical-height rule for all combined forest plots. The main
+# meta-analysis receives a compact fixed panel, while each phase panel grows
+# by the same amount per independent study. When the returned `total_height`
+# is used in ggsave(), the vertical spacing per study is comparable across
+# outcome domains.
+combined_forest_layout <- function(
+    follicular_data,
+    luteal_data,
+    study_id,
+    main_height = 2.1,
+    phase_base_height = 2,
+    height_per_study = 0.4) {
+  if (!study_id %in% names(follicular_data) ||
+      !study_id %in% names(luteal_data)) {
+    stop("`study_id` must be present in both phase datasets.")
+  }
+  n_follicular <- length(unique(stats::na.omit(follicular_data[[study_id]])))
+  n_luteal <- length(unique(stats::na.omit(luteal_data[[study_id]])))
+  if (n_follicular == 0L || n_luteal == 0L) {
+    stop("Both phase datasets must contain at least one independent study.")
+  }
+
+  panel_heights <- c(
+    main_height,
+    phase_base_height + height_per_study * n_follicular,
+    phase_base_height + height_per_study * n_luteal
+  )
+  list(
+    n_studies = c(follicular = n_follicular, luteal = n_luteal),
+    panel_heights = panel_heights,
+    total_height = sum(panel_heights)
+  )
+}
+
+# Determine and apply one common effect-size scale across phase panels and the
+# main meta-analysis. This keeps the positions and widths of all diamonds
+# directly comparable even when the phase-specific raw ranges differ.
+common_forest_x_limits <- function(plots, overall_model = NULL) {
+  plot_limits <- unlist(lapply(plots, function(plot) {
+    plot$scales$get_scales("x")$limits
+  }))
+  additional_bounds <- 0
+  if (!is.null(overall_model)) {
+    pooled <- predict(overall_model)
+    additional_bounds <- c(pooled$ci.lb, pooled$ci.ub, pooled$pred, 0)
+  }
+  bounds <- c(plot_limits, additional_bounds)
+  c(
+    floor(min(bounds, na.rm = TRUE) * 2) / 2,
+    ceiling(max(bounds, na.rm = TRUE) * 2) / 2
+  )
+}
+
+apply_forest_x_limits <- function(plot, x_limits) {
+  x_break_step <- if (diff(x_limits) > 4) 1 else 0.5
+  x_breaks <- seq(
+    ceiling(x_limits[1] / x_break_step) * x_break_step,
+    floor(x_limits[2] / x_break_step) * x_break_step,
+    by = x_break_step
+  )
+  x_scale <- plot$scales$get_scales("x")
+  x_scale$limits <- x_limits
+  x_scale$breaks <- x_breaks
+  x_scale$expand <- ggplot2::expansion(mult = c(0, 0))
+  plot
+}
+
+# Create a compact third panel containing only the pooled effect from the main
+# meta-analysis. `x_limits` should be copied from the subgroup panels so that
+# all diamonds are displayed on the same effect-size scale.
+create_overall_summary_forest_plot <- function(
+    model,
+    title,
+    x_label,
+    direction_left,
+    direction_right,
+    x_limits,
+    digits = 2L) {
+  if (length(x_limits) != 2L || any(!is.finite(x_limits))) {
+    stop("`x_limits` must contain two finite values.")
+  }
+  if (length(digits) != 1L || is.na(digits) || digits < 0L) {
+    stop("`digits` must be one non-negative integer.")
+  }
+  digits <- as.integer(digits)
+
+  pooled <- predict(model)
+  stopifnot(length(pooled$pred) == 1L)
+  pooled_estimate <- as.numeric(pooled$pred)
+  pooled_lower <- as.numeric(pooled$ci.lb)
+  pooled_upper <- as.numeric(pooled$ci.ub)
+
+  if (pooled_lower < x_limits[1] || pooled_upper > x_limits[2]) {
+    stop("The overall confidence interval falls outside `x_limits`.")
+  }
+
+  summary_diamond <- data.frame(
+    x = c(pooled_lower, pooled_estimate, pooled_upper, pooled_estimate),
+    y = c(1, 0.84, 1, 1.16)
+  )
+  effect_size_expression <- if (grepl("Hedges", x_label, fixed = TRUE)) {
+    quote("Hedges'" ~ italic(g))
+  } else {
+    quote("Morris'" ~ italic(g)[PPC2])
+  }
+  axis_effect_expression <- if (
+    grepl("peak minus recovery", x_label, fixed = TRUE)
+  ) {
+    bquote(.(effect_size_expression) ~ "for peak minus recovery")
+  } else {
+    effect_size_expression
+  }
+  format_effect <- function(x) formatC(x, format = "f", digits = digits)
+  subtitle_expression <- bquote(
+    .(effect_size_expression) == .(format_effect(pooled_estimate)) *
+      ", 95% CI [" * .(format_effect(pooled_lower)) *
+      ", " * .(format_effect(pooled_upper)) * "]"
+  )
+  x_axis_expression <- bquote(
+    atop(
+      .(axis_effect_expression),
+      .(direction_left) ~ phantom(0) %<-% phantom(0) ~
+        phantom(0) %->% phantom(0) ~ .(direction_right)
+    )
+  )
+  x_break_step <- if (diff(x_limits) > 4) 1 else 0.5
+  x_breaks <- seq(
+    ceiling(x_limits[1] / x_break_step) * x_break_step,
+    floor(x_limits[2] / x_break_step) * x_break_step,
+    by = x_break_step
+  )
+
+  ggplot2::ggplot() +
+    ggplot2::geom_vline(xintercept = 0, colour = "black", linewidth = 0.6) +
+    ggplot2::geom_vline(
+      xintercept = pooled_estimate,
+      colour = "#0066CC",
+      linetype = 4,
+      linewidth = 0.7
+    ) +
+    ggplot2::geom_polygon(
+      data = summary_diamond,
+      ggplot2::aes(x = x, y = y),
+      fill = "#0066CC",
+      colour = "#0066CC"
+    ) +
+    ggplot2::scale_y_continuous(
+      limits = c(0.5, 1.5),
+      breaks = 1,
+      labels = "Summary"
+    ) +
+    ggplot2::scale_x_continuous(
+      limits = x_limits,
+      breaks = x_breaks,
+      expand = ggplot2::expansion(mult = c(0, 0))
+    ) +
+    ggplot2::labs(
+      title = title,
+      subtitle = subtitle_expression,
+      x = x_axis_expression,
+      y = NULL
+    ) +
+    ggplot2::coord_cartesian(clip = "off") +
+    ggplot2::theme_classic(base_size = 13) +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "bold", size = 15),
+      plot.subtitle = ggplot2::element_text(size = 12.5),
+      axis.ticks.y = ggplot2::element_blank(),
+      axis.line.y = ggplot2::element_blank(),
+      axis.text.y = ggplot2::element_text(
+        colour = "black", hjust = 0, size = 11.5
+      ),
+      axis.text.x = ggplot2::element_text(size = 11.5),
+      axis.title.x = ggplot2::element_text(
+        size = 12.5, margin = ggplot2::margin(t = 6)
+      ),
+      plot.margin = ggplot2::margin(5.5, 30, 5.5, 5.5)
+    )
+}
+
+# SUNSET FUNNEL PLOT (Kossmeier et al. 2020; doi:10.1027/2151-2604/a000392)
+sunset_plot <- function(data, model) {
+  # The plotting function expects a two-column matrix of effects and standard errors.
+  input <- data %>%
+    transmute(effect = yi, se = effect_standard_error) %>%
+    as.matrix()
+  metaviz::viz_sunset(
+    input,
+    y_axis = "se",
+    true_effect = as.numeric(model$b[1])
+  )
+}
+
+```
+
+# Import of datasets
+
+```{r import-datasets}
+# Create data directory for analysis (data) and quality files
+data_dir <- "data"
+
+analysis_files <- c(
+  CAR = "01_car_effect_sizes.csv",
+  `Diurnal decline` = "02_diurnal_decline_effect_sizes.csv",
+  UFC = "03_ufc_effect_sizes.csv",
+  `Stress reactivity` = "04_stress_reactivity_effect_sizes.csv",
+  `Stress recovery` = "05_stress_recovery_effect_sizes.csv",
+  `Pharmacological challenge` = "06_pharmacological_challenge_data.csv"
+)
+
+quality_files <- c(
+  CAR = "01_car_quality.csv",
+  `Diurnal decline` = "02_diurnal_decline_quality.csv",
+  UFC = "03_ufc_quality.csv",
+  `Stress reactivity` = "04_stress_reactivity_quality.csv",
+  `Stress recovery` = "05_stress_recovery_quality.csv",
+  `Pharmacological challenge` = "06_pharmacological_challenge_quality.csv"
+)
+
+# Read the analysis inputs and item-level quality assessments.
+analysis_data <- map(
+  analysis_files,
+  ~ readr::read_csv(file.path(data_dir, .x), show_col_types = FALSE)
+)
+quality_data <- map(
+  quality_files,
+  ~ readr::read_csv(file.path(data_dir, .x), show_col_types = FALSE)
+)
+
+# Rename datasets for analysis
+list2env(
+  set_names(analysis_data, c(
+    "car_data", "diurnal_data", "ufc_data", "reactivity_data",
+    "recovery_data", "pharmacological_data"
+  )),
+  envir = environment()
+)
+```
+
+
+```{r data-tables, echo=FALSE}
+htmltools::tagList(
+  DT::datatable(car_data, caption = "CAR Data", options = list(scrollX = TRUE, pageLength = 10)),
+  DT::datatable(diurnal_data, caption = "Diurnal Data", options = list(scrollX = TRUE, pageLength = 10)),
+  DT::datatable(ufc_data, caption = "UFC Data", options = list(scrollX = TRUE, pageLength = 10)),
+  DT::datatable(reactivity_data, caption = "Reactivity Data", options = list(scrollX = TRUE, pageLength = 10)),
+  DT::datatable(recovery_data, caption = "Recovery Data", options = list(scrollX = TRUE, pageLength = 10))
+)
+```
+# Analysis decisions
+
+The following rules are applied consistently:
+1. All three-level meta-analysis models were estimated using restricted maximum likelihood (REML), with t-distribution-based inference (test = "t") in the R package metafor.
+
+2. Change-score analyses (CAR, diurnal decline, reactivity, recovery) use Morris' bias-corrected, standardized by the pooled pre-measurement SD. The assumed pre-post correlation for Morris g calculation is 0.50. Correlations of 0.30, 0.70, and 0.90 are assessed as sensitivity analyses. The assumed correlation affects the sampling variance, not the effect estimate itself.
+
+4. Morris g interpretation:
+- Positive CAR effect indicates a larger awakening response in PMD
+- Positive diurnal effect indicates a steeper decline in PMD
+- Positive stress-reactivity effect indicates a larger baseline-to-peak increase in PMD
+- Positive recovery effect indicates a larger peak-to-recovery decline in PMD
+
+6. Every luteal and the perimenstrual/premenstrual windows are classified as symptomatic. Follicular, menstrual, ovulatory, peri-ovulatory, and postmenstrual windows are classified as non-symptomatic.
+
+7. The pharmacological-challenge domain is summarized descriptively; no statistical synthesis is performed
+
+8. Participant totals are calculated once per independent study (Repeated phases, timepoints, and secondary outcomes are not summed as new participants)
+
+9. Each row identifier (effect_id) contains the cortisol domain, a unique study record ID, and the cycle phase. Review-only rows use the suffix _review
+
+10. `systematic_review_included` identifies inclusion in the systematic review. Quantitative analyses select rows explicitly marked as `data_type == "effect_size"`; review-only and reported-contrast rows remain available for descriptive reporting.
+
+11. `pmd_subtype` retains the original PMD concept wording from the source record. No PMD subtype harmonization is applied.
+
+
+# Study quality
+Each quality index equals the achieved points divided by the maximum applicable points. The overall index includes the general study, PMD, and cortisol items. The PMD index includes only PMD items, and the cortisol index includes only cortisol items. Items marked as non-applicable or excluded are removed from the denominator. The prospective-assessment item receives 2, 1, or 0 points for low, unclear, or high risk. Specimen- and domain-specific criteria are included only when applicable. For further details refer to the study-quality coding scheme in the supplementary material
+
+```{r recalculate-quality-scores}
+# Calculate study-quality indices from the item-level assessments
+quality_calculation <- imap_dfr(quality_data, function(data, domain_name) {
+  data %>%
+    # Combine all quality items belonging to the same study
+    group_by(study_id, author, publication_year) %>%
+    summarise(
+      # The overall index uses general study, PMD, and cortisol items
+      calculated_overall_points = sum(points_awarded, na.rm = TRUE),
+      calculated_overall_maximum =
+        sum(item_maximum, na.rm = TRUE) -
+        sum(excluded_from_denominator, na.rm = TRUE),
+      # The PMD index uses only items in the PMD component
+      calculated_pmd_points = sum(
+        points_awarded[quality_component == "pmd"],
+        na.rm = TRUE
+      ),
+      calculated_pmd_maximum =
+        sum(
+          item_maximum[quality_component == "pmd"],
+          na.rm = TRUE
+        ) -
+        sum(
+          excluded_from_denominator[quality_component == "pmd"],
+          na.rm = TRUE
+        ),
+      # The cortisol index uses only items in the cortisol component
+      calculated_cortisol_points = sum(
+        points_awarded[quality_component == "cortisol"],
+        na.rm = TRUE
+      ),
+      calculated_cortisol_maximum =
+        sum(
+          item_maximum[quality_component == "cortisol"],
+          na.rm = TRUE
+        ) -
+        sum(
+          excluded_from_denominator[quality_component == "cortisol"],
+          na.rm = TRUE
+        ),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      domain = domain_name,
+      quality_overall = if_else(
+        calculated_overall_maximum > 0,
+        calculated_overall_points / calculated_overall_maximum,
+        NA_real_
+      ),
+      quality_pmd = if_else(
+        calculated_pmd_maximum > 0,
+        calculated_pmd_points / calculated_pmd_maximum,
+        NA_real_
+      ),
+      quality_cortisol = if_else(
+        calculated_cortisol_maximum > 0,
+        calculated_cortisol_points / calculated_cortisol_maximum,
+        NA_real_
+      ),
+      .before = 1
+    )
+})
+
+# Attach the calculated indices to every analysis dataset.
+quality_score_lookup <- quality_calculation %>%
+  select(
+    domain, study_id,
+    quality_overall, quality_pmd, quality_cortisol
+  )
+
+analysis_data <- imap(analysis_data, function(data, domain_name) {
+  domain_quality <- quality_score_lookup %>%
+    filter(domain == domain_name) %>%
+    select(-domain)
+
+  data %>%
+    left_join(domain_quality, by = "study_id")
+})
+
+# Refresh the named analysis objects used in the sections below
+list2env(
+  set_names(analysis_data, c(
+    "car_data", "diurnal_data", "ufc_data", "reactivity_data",
+    "recovery_data", "pharmacological_data"
+  )),
+  envir = environment()
+)
+```
+
+## Overall, PMD, and cortisol quality per study
+```{r quality-overview}
+# Select the three calculated quality indices and arrange studies for display
+quality_overview <- quality_calculation %>%
+  select(
+    domain, study_id, author, publication_year,
+    quality_overall, quality_pmd, quality_cortisol
+  ) %>%
+  arrange(domain, author, publication_year)
+
+# Display the quality overview with three decimal places
+knitr::kable(quality_overview, digits = 2)
+```
+
+# META-ANALYSES
+
+# CAR
+
+For the analysis of the cortisol awakening response (CAR), studies must report cortisol at awakening and at least one additional measurement shortly after awakening. Measurements taken later across the day without an awakening-related sampling schedule are not included in this subset.
+
+Based on the extracted measurement schedules and additional data provided by the study authors, the following studies are eligible:
+- Hou 2019 (#22): awakening and +30, +45, and +60 minutes
+- Beddig 2019 (#32): awakening and +30 and +45 minutes
+- Nayman 2023/2024 (#73): awakening and +30 minutes; means, SDs, and sample sizes provided directly by S. Nayman
+- Hoffmann 2025 (#1585): awakening and +30 and +60 minutes
+
+## Steps for effect-size calculation
+For CAR, change is calculated as the post-awakening cortisol value minus the awakening value. A positive effect therefore means that the awakening response increased more in the PMD group. The difference in change is standardized with the pooled awakening SD and corrected for small-sample bias. The primary sampling variance uses a pre-post correlation of 0.50; 0.30, 0.70, and 0.90 are  calculated for sensitivity analyses.
+
+```{r car-effect-size-check}
+# Select rows assigned to the primary CAR meta-analysis
+car_primary <- car_data %>%
+  filter(
+    analysis_component == "car_change",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Morris' bias-corrected standardized difference in change scores
+car_primary <- car_primary %>%
+  mutate(
+    effect_input_unit = original_pre_unit_PMD,
+    # Calculate post-awakening minus awakening within each group
+    car_change_pmd =
+      original_post_mean_PMD - original_pre_mean_PMD,
+    car_change_control =
+      original_post_mean_Control - original_pre_mean_Control,
+    # Pool the PMD and control awakening SDs
+    car_degrees_of_freedom = n_pmd + n_control - 2,
+    car_pooled_awakening_sd = sqrt(
+      ((n_pmd - 1) * original_pre_sd_PMD^2 +
+         (n_control - 1) * original_pre_sd_Control^2) /
+        car_degrees_of_freedom
+    ),
+    # Subtract the control change from the PMD change and standardize it
+    car_unadjusted_effect =
+      (car_change_pmd - car_change_control) / car_pooled_awakening_sd,
+    # Apply the exact Hedges correction for small-sample bias
+    car_small_sample_correction = exp(
+      lgamma(car_degrees_of_freedom / 2) -
+        0.5 * log(car_degrees_of_freedom / 2) -
+        lgamma((car_degrees_of_freedom - 1) / 2)
+    ),
+    yi = car_small_sample_correction * car_unadjusted_effect,
+    # Calculate sampling variances for all prespecified correlations
+    vi_r30 = 2 * (1 - 0.30) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi = 2 * (1 - 0.50) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r70 = 2 * (1 - 0.70) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r90 = 2 * (1 - 0.90) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    effect_standard_error = sqrt(vi),
+    effect_ci_lower = yi - qnorm(0.975) * effect_standard_error,
+    effect_ci_upper = yi + qnorm(0.975) * effect_standard_error
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+```
+
+## Descriptive statistics
+
+```{r car-descriptives}
+# numbers of studies, participants, and effect sizes (CAR)
+analysis_descriptives(car_primary) %>% knitr::kable()
+```
+
+## Main three-level model
+
+```{r car-main-model}
+# Fit the main CAR model while accounting for several effects from the same study
+car_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_primary
+)
+# Calculate the expected range for the true effect in a future study
+car_prediction <- predict(car_model)
+
+# Collect the main model results in one row for display
+car_model_result <- tibble(
+  analysis = "CAR",
+  n_effects = car_model$k,
+  estimate = as.numeric(car_model$b[1]),
+  standard_error = car_model$se[1],
+  ci_lower = car_model$ci.lb[1],
+  ci_upper = car_model$ci.ub[1],
+  prediction_lower = car_prediction$pi.lb[1],
+  prediction_upper = car_prediction$pi.ub[1],
+  p_value = car_model$pval[1],
+  study_variance = car_model$sigma2[1],
+  effect_variance = car_model$sigma2[2]
+)
+# Display the pooled CAR estimate, confidence interval, and prediction interval
+knitr::kable(car_model_result, digits = 3)
+# Print the model prediction, including the interval for a future true effect
+car_prediction
+```
+
+### Model fit
+
+```{r car-model-fit}
+# Fit a comparison model without level 2 variance
+car_no_level2_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(NA, 0),
+  method = "REML",
+  test = "t",
+  data = car_primary
+)
+# Compare the model without level 2 variance with the full three-level model
+anova(car_model, car_no_level2_variance)
+
+# Fit a comparison model without level 3 (between study) variance
+car_no_level3_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(0, NA),
+  method = "REML",
+  test = "t",
+  data = car_primary
+)
+# Compare the model without level 3 variance with the full three-level model.
+anova(car_model, car_no_level3_variance)
+```
+
+### Heterogeneity per level
+
+```{r car-heterogeneity}
+# Divide total variation into sampling error, level 2, and level 3 variation.
+car_heterogeneity <- dmetar::mlm.variance.distribution(car_model)
+# Show the percentage of total variation at each level.
+car_heterogeneity
+# Plot the heterogeneity distribution across the three levels.
+plot(car_heterogeneity)
+```
+
+## Sensitivity analyses: alternative pre-post correlations
+
+### Pre-post correlation: r = 0.30
+
+```{r car-sensitivity-r30}
+# Keep effects with a valid sampling variance under the r = 0.30 assumption.
+car_r30_data <- car_primary %>%
+  filter(is.finite(vi_r30), vi_r30 > 0)
+
+# Fit the CAR model using the sampling variances calculated with r = 0.30.
+car_r30_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r30,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_r30_data
+)
+car_r30_prediction <- predict(car_r30_model)
+
+# Store the result from this correlation assumption for the comparison table.
+car_r30_result <- tibble(
+  assumption = "r = 0.30",
+  n_effects = car_r30_model$k,
+  estimate = as.numeric(car_r30_model$b[1]),
+  standard_error = car_r30_model$se[1],
+  ci_lower = car_r30_model$ci.lb[1],
+  ci_upper = car_r30_model$ci.ub[1],
+  prediction_lower = car_r30_prediction$pi.lb[1],
+  prediction_upper = car_r30_prediction$pi.ub[1],
+  p_value = car_r30_model$pval[1],
+  study_variance = car_r30_model$sigma2[1],
+  effect_variance = car_r30_model$sigma2[2]
+)
+```
+
+### Pre-post correlation: r = 0.50
+
+```{r car-sensitivity-r50}
+# Keep effects with a valid sampling variance under the r = 0.50 assumption.
+car_r50_data <- car_primary %>%
+  filter(is.finite(vi), vi > 0)
+
+# Fit the CAR model using the sampling variances calculated with r = 0.50.
+car_r50_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_r50_data
+)
+car_r50_prediction <- predict(car_r50_model)
+
+# Store the result from this correlation assumption for the comparison table.
+car_r50_result <- tibble(
+  assumption = "r = 0.50",
+  n_effects = car_r50_model$k,
+  estimate = as.numeric(car_r50_model$b[1]),
+  standard_error = car_r50_model$se[1],
+  ci_lower = car_r50_model$ci.lb[1],
+  ci_upper = car_r50_model$ci.ub[1],
+  prediction_lower = car_r50_prediction$pi.lb[1],
+  prediction_upper = car_r50_prediction$pi.ub[1],
+  p_value = car_r50_model$pval[1],
+  study_variance = car_r50_model$sigma2[1],
+  effect_variance = car_r50_model$sigma2[2]
+)
+```
+
+### Pre-post correlation: r = 0.70
+
+```{r car-sensitivity-r70}
+# Keep effects with a valid sampling variance under the r = 0.70 assumption.
+car_r70_data <- car_primary %>%
+  filter(is.finite(vi_r70), vi_r70 > 0)
+
+# Fit the CAR model using the sampling variances calculated with r = 0.70.
+car_r70_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r70,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_r70_data
+)
+car_r70_prediction <- predict(car_r70_model)
+
+# Store the result from this correlation assumption for the comparison table.
+car_r70_result <- tibble(
+  assumption = "r = 0.70",
+  n_effects = car_r70_model$k,
+  estimate = as.numeric(car_r70_model$b[1]),
+  standard_error = car_r70_model$se[1],
+  ci_lower = car_r70_model$ci.lb[1],
+  ci_upper = car_r70_model$ci.ub[1],
+  prediction_lower = car_r70_prediction$pi.lb[1],
+  prediction_upper = car_r70_prediction$pi.ub[1],
+  p_value = car_r70_model$pval[1],
+  study_variance = car_r70_model$sigma2[1],
+  effect_variance = car_r70_model$sigma2[2]
+)
+```
+
+### Pre-post correlation: r = 0.90
+
+```{r car-sensitivity-r90}
+# Keep effects with a valid sampling variance under the r = 0.90 assumption.
+car_r90_data <- car_primary %>%
+  filter(is.finite(vi_r90), vi_r90 > 0)
+
+# Fit the CAR model using the sampling variances calculated with r = 0.90.
+car_r90_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r90,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_r90_data
+)
+car_r90_prediction <- predict(car_r90_model)
+
+# Store the result from this correlation assumption for the comparison table.
+car_r90_result <- tibble(
+  assumption = "r = 0.90",
+  n_effects = car_r90_model$k,
+  estimate = as.numeric(car_r90_model$b[1]),
+  standard_error = car_r90_model$se[1],
+  ci_lower = car_r90_model$ci.lb[1],
+  ci_upper = car_r90_model$ci.ub[1],
+  prediction_lower = car_r90_prediction$pi.lb[1],
+  prediction_upper = car_r90_prediction$pi.ub[1],
+  p_value = car_r90_model$pval[1],
+  study_variance = car_r90_model$sigma2[1],
+  effect_variance = car_r90_model$sigma2[2]
+)
+```
+
+### Comparison of correlation assumptions
+
+```{r car-sensitivity-comparison}
+car_correlation_results <- bind_rows(
+  car_r30_result,
+  car_r50_result,
+  car_r70_result,
+  car_r90_result
+)
+knitr::kable(car_correlation_results, digits = 3)
+```
+
+## Group difference in awakening cortisol
+```{r car-awakening-level}
+# Analyze the awakening cortisol level as a secondary outcome.
+car_awakening <- car_data %>%
+  filter(
+    analysis_component == "awakening_level",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels.
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+# Calculate Hedges' g for PMD minus control at awakening.
+car_awakening <- metafor::escalc(
+  measure = "SMD",
+  m1i = original_pre_mean_PMD,
+  sd1i = original_pre_sd_PMD,
+  n1i = n_pmd,
+  m2i = original_pre_mean_Control,
+  sd2i = original_pre_sd_Control,
+  n2i = n_control,
+  correct = TRUE,
+  data = car_awakening,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+car_awakening_result <- if (nrow(car_awakening)) {
+  car_awakening_model <- metafor::rma.mv(
+    yi = yi,
+    V = vi,
+    random = ~ 1 | study_id/effect_id,
+    method = "REML",
+    test = "t",
+    data = car_awakening
+  )
+  car_awakening_prediction <- predict(car_awakening_model)
+  tibble(
+    analysis = "awakening_level",
+    n_effects = car_awakening_model$k,
+    estimate = as.numeric(car_awakening_model$b[1]),
+    standard_error = car_awakening_model$se[1],
+    ci_lower = car_awakening_model$ci.lb[1],
+    ci_upper = car_awakening_model$ci.ub[1],
+    prediction_lower = car_awakening_prediction$pi.lb[1],
+    prediction_upper = car_awakening_prediction$pi.ub[1],
+    p_value = car_awakening_model$pval[1],
+    study_variance = car_awakening_model$sigma2[1],
+    effect_variance = car_awakening_model$sigma2[2]
+  )
+} else {
+  tibble()
+}
+knitr::kable(car_awakening_result, digits = 3)
+```
+
+## Moderator analyses
+
+```{r car-moderator-data}
+# Add the broader symptomatic versus non-symptomatic cycle-phase grouping.
+car_primary <- add_cycle_window(car_primary)
+```
+
+### Meta-regressions
+
+#### Time since awakening
+
+```{r car-moderator-time-since-awakening}
+# Test whether the CAR effect changes with the post-awakening sampling time.
+car_time_since_awakening_data <- car_primary %>%
+  filter(!is.na(time_since_awakening_minutes))
+
+car_time_since_awakening_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ time_since_awakening_minutes,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_time_since_awakening_data
+)
+summary(car_time_since_awakening_model, digits = 3)
+```
+
+#### Mean age
+
+```{r car-moderator-mean-age}
+# Test whether mean participant age is related to the CAR effect.
+car_mean_age_data <- car_primary %>%
+  filter(!is.na(mean_age_years))
+
+car_mean_age_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ mean_age_years,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_mean_age_data
+)
+summary(car_mean_age_model, digits = 3)
+```
+
+#### Publication year
+
+```{r car-moderator-publication-year}
+# Test whether publication year is related to the CAR effect.
+car_publication_year_data <- car_primary %>%
+  filter(!is.na(publication_year))
+
+car_publication_year_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ publication_year,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_publication_year_data
+)
+summary(car_publication_year_model, digits = 3)
+```
+
+#### Study quality
+
+```{r car-moderator-study-quality}
+# Test whether the calculated overall study-quality score is related to the CAR effect.
+car_quality_data <- car_primary %>%
+  filter(!is.na(quality_overall))
+
+car_quality_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ quality_overall,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_quality_data
+)
+summary(car_quality_model, digits = 3)
+```
+
+### Subgroup analyses
+
+#### Symptom phase (symptomatic versus non-symptomatic)
+
+```{r car-moderator-symptom-phase}
+car_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  group_by(moderator_symptom_phase) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare CAR effects from symptomatic and non-symptomatic cycle phases.
+car_symptom_phase_data <- car_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = droplevels(factor(moderator_symptom_phase))
+  )
+
+car_moderator_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_symptom_phase_data
+)
+summary(car_moderator_symptom_phase_model, digits = 3)
+
+# Calculate the conditional estimate and analysis counts for each phase group.
+car_non_symptomatic_phase_data <- car_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+car_symptomatic_phase_data <- car_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+car_non_symptomatic_phase_prediction <- predict(
+  car_moderator_symptom_phase_model,
+  newmods = matrix(0, nrow = 1)
+)
+car_symptomatic_phase_prediction <- predict(
+  car_moderator_symptom_phase_model,
+  newmods = matrix(1, nrow = 1)
+)
+
+# Count each study's analysis sample once within each phase group.
+car_non_symptomatic_phase_counts <- analysis_descriptives(
+  car_non_symptomatic_phase_data
+)
+car_symptomatic_phase_counts <- analysis_descriptives(
+  car_symptomatic_phase_data
+)
+
+car_symptom_phase_estimates <- bind_rows(
+  tibble(
+    domain = "CAR",
+    symptom_phase = "Non-symptomatic",
+    n_effects = car_non_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = car_non_symptomatic_phase_counts$participants,
+    estimate = as.numeric(car_non_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(car_non_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(car_non_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(car_non_symptomatic_phase_prediction$ci.ub)
+  ),
+  tibble(
+    domain = "CAR",
+    symptom_phase = "Symptomatic",
+    n_effects = car_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = car_symptomatic_phase_counts$participants,
+    estimate = as.numeric(car_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(car_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(car_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(car_symptomatic_phase_prediction$ci.ub)
+  )
+)
+knitr::kable(car_symptom_phase_estimates, digits = 3)
+```
+
+#### PMD subtype
+
+```{r car-moderator-pmd-subtype}
+car_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  group_by(pmd_subtype) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare CAR effects between the observed PMD subtypes.
+car_pmd_subtype_data <- car_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  mutate(pmd_subtype = droplevels(factor(pmd_subtype)))
+
+car_pmd_subtype_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_subtype,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_pmd_subtype_data
+)
+summary(car_pmd_subtype_model, digits = 3)
+```
+
+#### PMD assessment
+
+```{r car-moderator-pmd-assessment}
+car_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  group_by(pmd_assessment) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare CAR effects between the observed PMD assessment methods.
+car_pmd_assessment_data <- car_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  mutate(pmd_assessment = droplevels(factor(pmd_assessment)))
+
+car_pmd_assessment_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_assessment,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_pmd_assessment_data
+)
+summary(car_pmd_assessment_model, digits = 3)
+```
+
+#### Psychiatric comorbidity
+
+```{r car-moderator-psychiatric-comorbidity}
+car_primary %>%
+  filter(!is.na(moderator_psychiatric_comorbidity)) %>%
+  group_by(moderator_psychiatric_comorbidity) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# all partially excluded
+```
+
+#### Specimen
+
+```{r car-moderator-specimen}
+car_primary %>%
+  filter(!is.na(specimen)) %>%
+  group_by(specimen) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# all saliva
+```
+
+## Visualization
+
+### Forest plot by symptom phase
+
+```{r car-forest-symptom-phases-combined, fig.width=9, fig.height=9.3}
+# Apply the prespecified symptomatic and non-symptomatic cycle-window rules.
+car_forest_phase_data <- add_cycle_window(car_primary) %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = factor(
+      moderator_symptom_phase,
+      levels = c("non-symptomatic", "symptomatic")
+    )
+  )
+
+# Fit one joint moderator model so both phase summaries come from the same model.
+car_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = car_forest_phase_data
+)
+
+# Keep the two phase datasets separate for the study rows in each panel.
+car_non_symptomatic_plot_data <- car_forest_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+car_symptomatic_plot_data <- car_forest_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+stopifnot(
+  nrow(car_non_symptomatic_plot_data) > 0,
+  nrow(car_symptomatic_plot_data) > 0,
+  identical(
+    colnames(car_symptom_phase_model$X),
+    c("intrcpt", "moderator_symptom_phasesymptomatic")
+  )
+)
+
+# Create the non-symptomatic panel. A moderator value of 0 selects this group.
+car_non_symptomatic_forest <- create_multilevel_forest_plot(
+  data = car_non_symptomatic_plot_data,
+  model = car_symptom_phase_model,
+  newmods = matrix(0, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Non-Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller awakening response in PMD",
+  direction_right = "Larger awakening response in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Create the symptomatic panel. A moderator value of 1 selects this group.
+car_symptomatic_forest <- create_multilevel_forest_plot(
+  data = car_symptomatic_plot_data,
+  model = car_symptom_phase_model,
+  newmods = matrix(1, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller awakening response in PMD",
+  direction_right = "Larger awakening response in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Use one x-axis range for the overall and both phase-specific panels.
+car_forest_x_limits <- common_forest_x_limits(
+  list(car_non_symptomatic_forest, car_symptomatic_forest),
+  car_model
+)
+car_non_symptomatic_forest <- apply_forest_x_limits(
+  car_non_symptomatic_forest,
+  car_forest_x_limits
+)
+car_symptomatic_forest <- apply_forest_x_limits(
+  car_symptomatic_forest,
+  car_forest_x_limits
+)
+
+# Create the compact top panel containing the overall pooled CAR effect.
+car_overall_forest <- create_overall_summary_forest_plot(
+  model = car_model,
+  title = "Cortisol Awakening Response",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller awakening response in PMD",
+  direction_right = "Larger awakening response in PMD",
+  x_limits = car_forest_x_limits,
+  digits = 2
+)
+
+# Allow more vertical space when a phase contains more independent studies.
+car_forest_layout <- combined_forest_layout(
+  car_non_symptomatic_plot_data,
+  car_symptomatic_plot_data,
+  study_id = "study_id"
+)
+car_combined_forest <- combine_cycle_window_forest_plots(
+  car_non_symptomatic_forest,
+  car_symptomatic_forest,
+  car_overall_forest,
+  panel_heights = car_forest_layout$panel_heights
+)
+
+# Draw the combined publication-style forest plot in the report.
+grid::grid.newpage()
+grid::grid.draw(car_combined_forest)
+
+# save as PDF for publication
+ggplot2::ggsave(
+  filename = file.path("figures", "Fig2a_CAR_combined_forest.pdf"),
+  plot = car_combined_forest,
+  device = grDevices::cairo_pdf,
+  width = 9,
+  height = 8.9,
+  units = "in"
+)
+```
+
+### Sunset funnel plot
+
+```{r car-sunset}
+# Show CAR effect precision and statistical power in a sunset funnel plot.
+sunset_plot(car_primary, car_model)
+```
+
+# Diurnal decline
+
+For the analysis of the diurnal cortisol slope/pattern, studies must report cortisol
+at multiple timepoints distributed across the day. Studies reporting repeated
+measurements only during the CAR are not included in
+this subset.
+
+Based on the extracted measurement schedules and additional data provided
+by the study authors, the following studies have potentially usable
+morning and evening cortisol measurements:
+
+- Beddig 2019 (#32): 09:00 and eighth daytime assessment;
+  author-provided protocol window for the evening assessment:
+  20:51-22:35
+- Nayman 2024 (#73): 09:00 and eighth daytime assessment;
+  author-provided protocol window for the evening assessment:
+  20:41-22:01
+- Izakova 2021 (#8): morning and evening
+- Segebladh 2013 (#46): 08:00, 11:00, 16:00, and 23:00
+- Odber 1998 (#68): hourly measurements from 10:00 to 23:00
+- Hoffmann 2025 (#1585): 09:00, 12:00, 15:00, 18:00, and 21:00
+
+For Beddig and Nayman, only burst 1 is used. Nayman burst 2 is excluded
+because no corresponding control-group data are available.
+
+Steiner 1984 (#412) is excluded because the publication reports only daily
+means and shows the individual values across 24 hours graphically, without
+timepoint-level SDs or SEs (although these were requested from the authors).
+
+## Steps for effect-size calculation
+
+For diurnal decline, decline is calculated as morning cortisol minus evening cortisol. The control-group decline is then subtracted from the PMD-group decline. A positive effect therefore means a steeper morning-to-evening decline in the PMD group. The difference in decline is standardized with the pooled morning SD and corrected for small-sample bias. The primary sampling variance uses a pre-post correlation of 0.50; 0.30, 0.70, and 0.90 are also calculated for sensitivity analyses.
+
+```{r diurnal-effect-size-check}
+# Select rows assigned to the primary diurnal-decline meta-analysis.
+diurnal_primary <- diurnal_data %>%
+  filter(
+    analysis_component == "diurnal_decline",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels.
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Morris' bias-corrected standardized difference in decline scores.
+diurnal_primary <- diurnal_primary %>%
+  mutate(
+    effect_input_unit = coalesce(
+      na_if(str_squish(reported_measurement_unit), ""),
+      measurement_unit
+    ),
+    # Calculate morning minus evening within each group.
+    diurnal_decline_pmd = morning_mean_pmd - evening_mean_pmd,
+    diurnal_decline_control = morning_mean_control - evening_mean_control,
+    # Pool the PMD and control morning SDs.
+    diurnal_degrees_of_freedom = n_pmd + n_control - 2,
+    diurnal_pooled_morning_sd = sqrt(
+      ((n_pmd - 1) * morning_sd_pmd^2 +
+         (n_control - 1) * morning_sd_control^2) /
+        diurnal_degrees_of_freedom
+    ),
+    # Subtract the control decline from the PMD decline and standardize it.
+    diurnal_unadjusted_effect =
+      (diurnal_decline_pmd - diurnal_decline_control) /
+        diurnal_pooled_morning_sd,
+    # Apply the exact Hedges correction for small-sample bias.
+    diurnal_small_sample_correction = exp(
+      lgamma(diurnal_degrees_of_freedom / 2) -
+        0.5 * log(diurnal_degrees_of_freedom / 2) -
+        lgamma((diurnal_degrees_of_freedom - 1) / 2)
+    ),
+    yi =
+      diurnal_small_sample_correction * diurnal_unadjusted_effect,
+    # Calculate sampling variances for all prespecified correlations.
+    vi_r30 = 2 * (1 - 0.30) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi = 2 * (1 - 0.50) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r70 = 2 * (1 - 0.70) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r90 = 2 * (1 - 0.90) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    effect_standard_error = sqrt(vi),
+    effect_ci_lower = yi - qnorm(0.975) * effect_standard_error,
+    effect_ci_upper = yi + qnorm(0.975) * effect_standard_error
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+```
+
+## Descriptive statistics
+
+```{r diurnal-descriptives}
+# # numbers of studies, participants, and effect sizes (diurnal decline).
+analysis_descriptives(diurnal_primary) %>% knitr::kable()
+```
+
+## Main three-level model
+
+```{r diurnal-main-model}
+# Fit the main diurnal model while accounting for several effects from one study.
+diurnal_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_primary
+)
+# Calculate the expected range for the true effect in a future study.
+diurnal_prediction <- predict(diurnal_model)
+# Collect the main model results in one row for display.
+diurnal_model_result <- tibble(
+  analysis = "Diurnal decline",
+  n_effects = diurnal_model$k,
+  estimate = as.numeric(diurnal_model$b[1]),
+  standard_error = diurnal_model$se[1],
+  ci_lower = diurnal_model$ci.lb[1],
+  ci_upper = diurnal_model$ci.ub[1],
+  prediction_lower = diurnal_prediction$pi.lb[1],
+  prediction_upper = diurnal_prediction$pi.ub[1],
+  p_value = diurnal_model$pval[1],
+  study_variance = diurnal_model$sigma2[1],
+  effect_variance = diurnal_model$sigma2[2]
+)
+# Display the pooled diurnal-decline result.
+knitr::kable(diurnal_model_result, digits = 3)
+# Print the prediction interval for a future true effect.
+diurnal_prediction
+```
+
+### Model fit
+
+```{r diurnal-model-fit}
+# Fit a comparison model without level 2 variance
+diurnal_no_level2_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(NA, 0),
+  method = "REML",
+  test = "t",
+  data = diurnal_primary
+)
+# Compare the model without level 2 variance with the full three-level model
+anova(diurnal_model, diurnal_no_level2_variance)
+
+# Fit a comparison model without level 3 (between study) variance
+diurnal_no_level3_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(0, NA),
+  method = "REML",
+  test = "t",
+  data = diurnal_primary
+)
+# Compare the model without level 3 variance with the full three-level model.
+anova(diurnal_model, diurnal_no_level3_variance)
+```
+
+### Heterogeneity per level
+
+```{r diurnal-heterogeneity}
+# Divide total variation into sampling error, level 2, and level 3 variation.
+diurnal_heterogeneity <- dmetar::mlm.variance.distribution(diurnal_model)
+# Show the percentage of total variation at each level.
+diurnal_heterogeneity
+# Plot the heterogeneity distribution across the three levels.
+plot(diurnal_heterogeneity)
+```
+
+## Sensitivity analyses: alternative pre-post correlations
+
+### Morning-to-evening correlation: r = 0.30
+
+```{r diurnal-sensitivity-r30}
+# Keep effects with a valid sampling variance under the r = 0.30 assumption.
+diurnal_r30_data <- diurnal_primary %>%
+  filter(is.finite(vi_r30), vi_r30 > 0)
+
+# Fit the diurnal model using the sampling variances calculated with r = 0.30.
+diurnal_r30_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r30,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_r30_data
+)
+diurnal_r30_prediction <- predict(diurnal_r30_model)
+
+# Store the result from this correlation assumption for the comparison table.
+diurnal_r30_result <- tibble(
+  assumption = "r = 0.30",
+  n_effects = diurnal_r30_model$k,
+  estimate = as.numeric(diurnal_r30_model$b[1]),
+  standard_error = diurnal_r30_model$se[1],
+  ci_lower = diurnal_r30_model$ci.lb[1],
+  ci_upper = diurnal_r30_model$ci.ub[1],
+  prediction_lower = diurnal_r30_prediction$pi.lb[1],
+  prediction_upper = diurnal_r30_prediction$pi.ub[1],
+  p_value = diurnal_r30_model$pval[1],
+  study_variance = diurnal_r30_model$sigma2[1],
+  effect_variance = diurnal_r30_model$sigma2[2]
+)
+```
+
+### Morning-to-evening correlation: r = 0.50
+
+```{r diurnal-sensitivity-r50}
+# Keep effects with a valid sampling variance under the r = 0.50 assumption.
+diurnal_r50_data <- diurnal_primary %>%
+  filter(is.finite(vi), vi > 0)
+
+# Fit the diurnal model using the sampling variances calculated with r = 0.50.
+diurnal_r50_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_r50_data
+)
+diurnal_r50_prediction <- predict(diurnal_r50_model)
+
+# Store the result from this correlation assumption for the comparison table.
+diurnal_r50_result <- tibble(
+  assumption = "r = 0.50",
+  n_effects = diurnal_r50_model$k,
+  estimate = as.numeric(diurnal_r50_model$b[1]),
+  standard_error = diurnal_r50_model$se[1],
+  ci_lower = diurnal_r50_model$ci.lb[1],
+  ci_upper = diurnal_r50_model$ci.ub[1],
+  prediction_lower = diurnal_r50_prediction$pi.lb[1],
+  prediction_upper = diurnal_r50_prediction$pi.ub[1],
+  p_value = diurnal_r50_model$pval[1],
+  study_variance = diurnal_r50_model$sigma2[1],
+  effect_variance = diurnal_r50_model$sigma2[2]
+)
+```
+
+### Morning-to-evening correlation: r = 0.70
+
+```{r diurnal-sensitivity-r70}
+# Keep effects with a valid sampling variance under the r = 0.70 assumption.
+diurnal_r70_data <- diurnal_primary %>%
+  filter(is.finite(vi_r70), vi_r70 > 0)
+
+# Fit the diurnal model using the sampling variances calculated with r = 0.70.
+diurnal_r70_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r70,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_r70_data
+)
+diurnal_r70_prediction <- predict(diurnal_r70_model)
+
+# Store the result from this correlation assumption for the comparison table.
+diurnal_r70_result <- tibble(
+  assumption = "r = 0.70",
+  n_effects = diurnal_r70_model$k,
+  estimate = as.numeric(diurnal_r70_model$b[1]),
+  standard_error = diurnal_r70_model$se[1],
+  ci_lower = diurnal_r70_model$ci.lb[1],
+  ci_upper = diurnal_r70_model$ci.ub[1],
+  prediction_lower = diurnal_r70_prediction$pi.lb[1],
+  prediction_upper = diurnal_r70_prediction$pi.ub[1],
+  p_value = diurnal_r70_model$pval[1],
+  study_variance = diurnal_r70_model$sigma2[1],
+  effect_variance = diurnal_r70_model$sigma2[2]
+)
+```
+
+### Morning-to-evening correlation: r = 0.90
+
+```{r diurnal-sensitivity-r90}
+# Keep effects with a valid sampling variance under the r = 0.90 assumption.
+diurnal_r90_data <- diurnal_primary %>%
+  filter(is.finite(vi_r90), vi_r90 > 0)
+
+# Fit the diurnal model using the sampling variances calculated with r = 0.90.
+diurnal_r90_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r90,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_r90_data
+)
+diurnal_r90_prediction <- predict(diurnal_r90_model)
+
+# Store the result from this correlation assumption for the comparison table.
+diurnal_r90_result <- tibble(
+  assumption = "r = 0.90",
+  n_effects = diurnal_r90_model$k,
+  estimate = as.numeric(diurnal_r90_model$b[1]),
+  standard_error = diurnal_r90_model$se[1],
+  ci_lower = diurnal_r90_model$ci.lb[1],
+  ci_upper = diurnal_r90_model$ci.ub[1],
+  prediction_lower = diurnal_r90_prediction$pi.lb[1],
+  prediction_upper = diurnal_r90_prediction$pi.ub[1],
+  p_value = diurnal_r90_model$pval[1],
+  study_variance = diurnal_r90_model$sigma2[1],
+  effect_variance = diurnal_r90_model$sigma2[2]
+)
+```
+
+### Comparison of correlation assumptions
+
+```{r diurnal-sensitivity-comparison}
+diurnal_correlation_results <- bind_rows(
+  diurnal_r30_result,
+  diurnal_r50_result,
+  diurnal_r70_result,
+  diurnal_r90_result
+)
+knitr::kable(diurnal_correlation_results, digits = 3)
+```
+
+## Group difference in morning cortisol level
+
+```{r diurnal-morning-level}
+# Select the morning measurements included in the secondary analysis.
+diurnal_morning <- diurnal_data %>%
+  filter(
+    analysis_component == "morning_level",
+    data_type == "effect_size"
+  ) %>%
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control at the morning measurement.
+diurnal_morning <- metafor::escalc(
+  measure = "SMD",
+  m1i = level_mean_pmd,
+  sd1i = level_sd_pmd,
+  n1i = n_pmd,
+  m2i = level_mean_control,
+  sd2i = level_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = diurnal_morning,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+# Fit the three-level model for morning cortisol.
+diurnal_morning_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_morning
+)
+diurnal_morning_prediction <- predict(diurnal_morning_model)
+diurnal_morning_result <- tibble(
+  analysis = "morning_level",
+  n_effects = diurnal_morning_model$k,
+  estimate = as.numeric(diurnal_morning_model$b[1]),
+  standard_error = diurnal_morning_model$se[1],
+  ci_lower = diurnal_morning_model$ci.lb[1],
+  ci_upper = diurnal_morning_model$ci.ub[1],
+  prediction_lower = diurnal_morning_prediction$pi.lb[1],
+  prediction_upper = diurnal_morning_prediction$pi.ub[1],
+  p_value = diurnal_morning_model$pval[1],
+  study_variance = diurnal_morning_model$sigma2[1],
+  effect_variance = diurnal_morning_model$sigma2[2]
+)
+knitr::kable(diurnal_morning_result, digits = 3)
+```
+
+## Group difference in evening cortisol level
+
+```{r diurnal-evening-level}
+# Select the evening measurements included in the secondary analysis.
+diurnal_evening <- diurnal_data %>%
+  filter(
+    analysis_component == "evening_level",
+    data_type == "effect_size"
+  ) %>%
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control at the evening measurement.
+diurnal_evening <- metafor::escalc(
+  measure = "SMD",
+  m1i = level_mean_pmd,
+  sd1i = level_sd_pmd,
+  n1i = n_pmd,
+  m2i = level_mean_control,
+  sd2i = level_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = diurnal_evening,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+# Fit the three-level model for evening cortisol.
+diurnal_evening_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_evening
+)
+diurnal_evening_prediction <- predict(diurnal_evening_model)
+diurnal_evening_result <- tibble(
+  analysis = "evening_level",
+  n_effects = diurnal_evening_model$k,
+  estimate = as.numeric(diurnal_evening_model$b[1]),
+  standard_error = diurnal_evening_model$se[1],
+  ci_lower = diurnal_evening_model$ci.lb[1],
+  ci_upper = diurnal_evening_model$ci.ub[1],
+  prediction_lower = diurnal_evening_prediction$pi.lb[1],
+  prediction_upper = diurnal_evening_prediction$pi.ub[1],
+  p_value = diurnal_evening_model$pval[1],
+  study_variance = diurnal_evening_model$sigma2[1],
+  effect_variance = diurnal_evening_model$sigma2[2]
+)
+knitr::kable(diurnal_evening_result, digits = 3)
+```
+
+## Moderator analyses
+
+```{r diurnal-moderator-data}
+# Add the broader symptomatic versus non-symptomatic cycle-phase grouping.
+diurnal_primary <- add_cycle_window(diurnal_primary)
+```
+
+### Meta-regressions
+
+#### Mean age
+
+```{r diurnal-moderator-mean-age}
+# Test whether mean participant age is related to the diurnal effect.
+diurnal_mean_age_data <- diurnal_primary %>%
+  filter(!is.na(mean_age_years))
+
+diurnal_mean_age_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ mean_age_years,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_mean_age_data
+)
+summary(diurnal_mean_age_model, digits = 3)
+```
+
+#### Publication year
+
+```{r diurnal-moderator-publication-year}
+# Test whether publication year is related to the diurnal effect.
+diurnal_publication_year_data <- diurnal_primary %>%
+  filter(!is.na(publication_year))
+
+diurnal_publication_year_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ publication_year,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_publication_year_data
+)
+summary(diurnal_publication_year_model, digits = 3)
+```
+
+#### Study quality
+
+```{r diurnal-moderator-study-quality}
+# Test whether overall study quality is related to the diurnal effect.
+diurnal_quality_data <- diurnal_primary %>%
+  filter(!is.na(quality_overall))
+
+diurnal_quality_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ quality_overall,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_quality_data
+)
+summary(diurnal_quality_model, digits = 3)
+```
+
+#### Morning-to-evening interval
+
+```{r diurnal-moderator-measurement-interval}
+# Test whether the time between morning and evening sampling is related to the effect.
+diurnal_interval_data <- diurnal_primary %>%
+  filter(!is.na(moderator_morning_evening_interval_hours))
+
+diurnal_interval_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_morning_evening_interval_hours,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_interval_data
+)
+summary(diurnal_interval_model, digits = 3)
+```
+
+### Subgroup analyses
+
+#### Symptom phase (symptomatic versus non-symptomatic)
+
+```{r diurnal-moderator-symptom-phase}
+diurnal_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  group_by(moderator_symptom_phase) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare diurnal effects from symptomatic and non-symptomatic cycle phases.
+diurnal_symptom_phase_data <- diurnal_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = droplevels(factor(moderator_symptom_phase))
+  )
+
+diurnal_moderator_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_symptom_phase_data
+)
+summary(diurnal_moderator_symptom_phase_model, digits = 3)
+
+# Calculate the conditional estimate and analysis counts for each phase group.
+diurnal_non_symptomatic_phase_data <- diurnal_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+diurnal_symptomatic_phase_data <- diurnal_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+diurnal_non_symptomatic_phase_prediction <- predict(
+  diurnal_moderator_symptom_phase_model,
+  newmods = matrix(0, nrow = 1)
+)
+diurnal_symptomatic_phase_prediction <- predict(
+  diurnal_moderator_symptom_phase_model,
+  newmods = matrix(1, nrow = 1)
+)
+
+# Count each study's analysis sample once within each phase group.
+diurnal_non_symptomatic_phase_counts <- analysis_descriptives(
+  diurnal_non_symptomatic_phase_data
+)
+diurnal_symptomatic_phase_counts <- analysis_descriptives(
+  diurnal_symptomatic_phase_data
+)
+
+diurnal_symptom_phase_estimates <- bind_rows(
+  tibble(
+    domain = "Diurnal decline",
+    symptom_phase = "Non-symptomatic",
+    n_effects = diurnal_non_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = diurnal_non_symptomatic_phase_counts$participants,
+    estimate = as.numeric(diurnal_non_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(diurnal_non_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(diurnal_non_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(diurnal_non_symptomatic_phase_prediction$ci.ub)
+  ),
+  tibble(
+    domain = "Diurnal decline",
+    symptom_phase = "Symptomatic",
+    n_effects = diurnal_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = diurnal_symptomatic_phase_counts$participants,
+    estimate = as.numeric(diurnal_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(diurnal_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(diurnal_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(diurnal_symptomatic_phase_prediction$ci.ub)
+  )
+)
+knitr::kable(diurnal_symptom_phase_estimates, digits = 3)
+```
+
+#### Psychiatric comorbidity
+
+```{r diurnal-moderator-psychiatric-comorbidity}
+diurnal_primary %>%
+  filter(!is.na(moderator_psychiatric_comorbidity)) %>%
+  group_by(moderator_psychiatric_comorbidity) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare diurnal effects according to psychiatric-comorbidity handling.
+diurnal_comorbidity_data <- diurnal_primary %>%
+  filter(!is.na(moderator_psychiatric_comorbidity)) %>%
+  mutate(
+    moderator_psychiatric_comorbidity = droplevels(
+      factor(moderator_psychiatric_comorbidity)
+    )
+  )
+
+diurnal_comorbidity_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_psychiatric_comorbidity,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_comorbidity_data
+)
+summary(diurnal_comorbidity_model, digits = 3)
+```
+
+#### PMD subtype
+
+```{r diurnal-moderator-pmd-subtype}
+diurnal_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  group_by(pmd_subtype) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare diurnal effects between the observed PMD subtypes.
+diurnal_pmd_subtype_data <- diurnal_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  mutate(pmd_subtype = droplevels(factor(pmd_subtype)))
+
+diurnal_pmd_subtype_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_subtype,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_pmd_subtype_data
+)
+summary(diurnal_pmd_subtype_model, digits = 3)
+```
+
+#### PMD assessment
+
+```{r diurnal-moderator-pmd-assessment}
+diurnal_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  group_by(pmd_assessment) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare diurnal effects between the observed PMD assessment methods.
+diurnal_pmd_assessment_data <- diurnal_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  mutate(pmd_assessment = droplevels(factor(pmd_assessment)))
+
+diurnal_pmd_assessment_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_assessment,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_pmd_assessment_data
+)
+summary(diurnal_pmd_assessment_model, digits = 3)
+```
+
+#### Specimen
+
+```{r diurnal-moderator-specimen}
+diurnal_primary %>%
+  filter(!is.na(specimen)) %>%
+  group_by(specimen) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare diurnal effects between the observed specimen types.
+diurnal_specimen_data <- diurnal_primary %>%
+  filter(!is.na(specimen)) %>%
+  mutate(specimen = droplevels(factor(specimen)))
+
+diurnal_specimen_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ specimen,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_specimen_data
+)
+summary(diurnal_specimen_model, digits = 3)
+```
+
+## Visualization
+
+### Forest plot by symptom phase
+
+```{r diurnal-forest-symptom-phases-combined, fig.width=9, fig.height=10.5}
+# Apply the prespecified symptomatic and non-symptomatic cycle-window rules.
+diurnal_forest_phase_data <- add_cycle_window(diurnal_primary) %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = factor(
+      moderator_symptom_phase,
+      levels = c("non-symptomatic", "symptomatic")
+    )
+  )
+
+# Fit one joint moderator model so both phase summaries come from the same model.
+diurnal_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = diurnal_forest_phase_data
+)
+
+# Keep the two phase datasets separate for the study rows in each panel.
+diurnal_non_symptomatic_plot_data <- diurnal_forest_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+diurnal_symptomatic_plot_data <- diurnal_forest_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+stopifnot(
+  nrow(diurnal_non_symptomatic_plot_data) > 0,
+  nrow(diurnal_symptomatic_plot_data) > 0,
+  identical(
+    colnames(diurnal_symptom_phase_model$X),
+    c("intrcpt", "moderator_symptom_phasesymptomatic")
+  )
+)
+
+# Create the non-symptomatic panel. A moderator value of 0 selects this group.
+diurnal_non_symptomatic_forest <- create_multilevel_forest_plot(
+  data = diurnal_non_symptomatic_plot_data,
+  model = diurnal_symptom_phase_model,
+  newmods = matrix(0, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Non-Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Create the symptomatic panel. A moderator value of 1 selects this group.
+diurnal_symptomatic_forest <- create_multilevel_forest_plot(
+  data = diurnal_symptomatic_plot_data,
+  model = diurnal_symptom_phase_model,
+  newmods = matrix(1, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Use one x-axis range for the overall and both phase-specific panels.
+diurnal_forest_x_limits <- common_forest_x_limits(
+  list(diurnal_non_symptomatic_forest, diurnal_symptomatic_forest),
+  diurnal_model
+)
+diurnal_non_symptomatic_forest <- apply_forest_x_limits(
+  diurnal_non_symptomatic_forest,
+  diurnal_forest_x_limits
+)
+diurnal_symptomatic_forest <- apply_forest_x_limits(
+  diurnal_symptomatic_forest,
+  diurnal_forest_x_limits
+)
+
+# Create the compact top panel containing the overall pooled diurnal effect.
+diurnal_overall_forest <- create_overall_summary_forest_plot(
+  model = diurnal_model,
+  title = "Diurnal Morning-to-Evening Cortisol Decline",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  x_limits = diurnal_forest_x_limits,
+  digits = 2
+)
+
+# Allow more vertical space when a phase contains more independent studies.
+diurnal_forest_layout <- combined_forest_layout(
+  diurnal_non_symptomatic_plot_data,
+  diurnal_symptomatic_plot_data,
+  study_id = "study_id"
+)
+diurnal_combined_forest <- combine_cycle_window_forest_plots(
+  diurnal_non_symptomatic_forest,
+  diurnal_symptomatic_forest,
+  diurnal_overall_forest,
+  panel_heights = diurnal_forest_layout$panel_heights
+)
+
+# Draw the combined publication-style forest plot in the report.
+grid::grid.newpage()
+grid::grid.draw(diurnal_combined_forest)
+
+# save as PDF for publication
+ggplot2::ggsave(
+  filename = file.path("figures", "Fig2b_diurnal_combined_forest.pdf"),
+  plot = diurnal_combined_forest,
+  device = grDevices::cairo_pdf,
+  width = 9,
+  height = 8.9,
+  units = "in"
+)
+```
+
+### Sunset funnel plot
+
+```{r diurnal-sunset}
+# Show diurnal-effect precision and power in a sunset funnel plot.
+sunset_plot(diurnal_primary, diurnal_model)
+```
+
+# UFC
+
+## Steps for effect-size calculation
+
+For UFC, the control-group mean is subtracted from the PMD-group mean using each study's originally extracted unit. The group difference is divided by the pooled within-group SD and corrected for small-sample bias to obtain Hedges' \(g\). A positive effect therefore means higher urinary free cortisol in the PMD group. 
+
+```{r ufc-effect-size-check}
+# Select rows assigned to the primary UFC meta-analysis.
+ufc_primary <- ufc_data %>%
+  filter(
+    analysis_component == "ufc_group_difference",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels.
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control directly from the group data.
+ufc_primary <- metafor::escalc(
+  measure = "SMD",
+  m1i = original_mean_pmd,
+  sd1i = original_sd_pmd,
+  n1i = n_pmd,
+  m2i = original_mean_control,
+  sd2i = original_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = ufc_primary,
+  append = TRUE
+) %>%
+  mutate(
+    effect_standard_error = sqrt(vi),
+    effect_ci_lower = yi - qnorm(0.975) * effect_standard_error,
+    effect_ci_upper = yi + qnorm(0.975) * effect_standard_error
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+```
+
+## Descriptive statistics
+
+```{r ufc-descriptives}
+# numbers of studies, participants, and effect sizes (UFC)
+analysis_descriptives(ufc_primary) %>% knitr::kable()
+```
+
+## Main three-level model
+
+```{r ufc-main-model}
+# Fit the main UFC model while accounting for several effects from the same study.
+ufc_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  slab = study_id,
+  data = ufc_primary
+)
+
+# Calculate the expected range for the true effect in a future study.
+ufc_prediction <- predict(ufc_model)
+# Collect the main model results in one row for display.
+ufc_model_result <- tibble(
+  analysis = "UFC",
+  n_effects = ufc_model$k,
+  estimate = as.numeric(ufc_model$b[1]),
+  standard_error = ufc_model$se[1],
+  ci_lower = ufc_model$ci.lb[1],
+  ci_upper = ufc_model$ci.ub[1],
+  prediction_lower = ufc_prediction$pi.lb[1],
+  prediction_upper = ufc_prediction$pi.ub[1],
+  p_value = ufc_model$pval[1],
+  study_variance = ufc_model$sigma2[1],
+  effect_variance = ufc_model$sigma2[2]
+)
+# Display the pooled UFC result.
+knitr::kable(ufc_model_result, digits = 3)
+# Print the prediction interval for a future true effect.
+ufc_prediction
+```
+
+### Model fit
+
+```{r ufc-model-fit}
+# Fit a comparison model without level 2 variance
+ufc_no_level2_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(NA, 0),
+  method = "REML",
+  test = "t",
+  data = ufc_primary
+)
+# Compare the model without level 2 variance with the full three-level model
+anova(ufc_model, ufc_no_level2_variance)
+
+# Fit a comparison model without level 3 (between study) variance
+ufc_no_level3_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(0, NA),
+  method = "REML",
+  test = "t",
+  data = ufc_primary
+)
+# Compare the model without level 3 variance with the full three-level model.
+anova(ufc_model, ufc_no_level3_variance)
+```
+
+### Heterogeneity per level
+
+```{r ufc-heterogeneity}
+# Divide total variation into sampling error, level 2, and level 3 variation.
+ufc_heterogeneity <- dmetar::mlm.variance.distribution(ufc_model)
+# Show the percentage of total variation at each level.
+ufc_heterogeneity
+# Plot the heterogeneity distribution across the three levels.
+plot(ufc_heterogeneity)
+```
+
+## Moderator analyses
+
+```{r ufc-moderator-data}
+# Add the broader symptomatic versus non-symptomatic cycle-phase grouping.
+ufc_primary <- add_cycle_window(ufc_primary)
+```
+
+### Meta-regressions
+
+#### Mean age
+
+```{r ufc-moderator-mean-age}
+# Test whether mean participant age is related to the UFC effect.
+ufc_mean_age_data <- ufc_primary %>%
+  filter(!is.na(mean_age_years))
+
+ufc_mean_age_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ mean_age_years,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_mean_age_data
+)
+summary(ufc_mean_age_model, digits = 3)
+```
+
+#### Publication year
+
+```{r ufc-moderator-publication-year}
+# Test whether publication year is related to the UFC effect.
+ufc_publication_year_data <- ufc_primary %>%
+  filter(!is.na(publication_year))
+
+ufc_publication_year_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ publication_year,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_publication_year_data
+)
+summary(ufc_publication_year_model, digits = 3)
+```
+
+#### Study quality
+
+```{r ufc-moderator-study-quality}
+# Test whether overall study quality is related to the UFC effect.
+ufc_quality_data <- ufc_primary %>%
+  filter(!is.na(quality_overall))
+
+ufc_quality_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ quality_overall,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_quality_data
+)
+summary(ufc_quality_model, digits = 3)
+```
+
+### Subgroup analyses
+
+#### PMD subtype
+
+```{r ufc-moderator-pmd-subtype}
+ufc_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  group_by(pmd_subtype) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare UFC effects between the observed PMD subtypes.
+ufc_pmd_subtype_data <- ufc_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  mutate(pmd_subtype = droplevels(factor(pmd_subtype)))
+
+ufc_pmd_subtype_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_subtype,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_pmd_subtype_data
+)
+summary(ufc_pmd_subtype_model, digits = 3)
+```
+
+#### Symptom phase (symptomatic versus non-symptomatic)
+
+```{r ufc-moderator-symptom-phase}
+ufc_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  group_by(moderator_symptom_phase) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare UFC effects from symptomatic and non-symptomatic cycle phases
+ufc_symptom_phase_data <- ufc_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = droplevels(factor(moderator_symptom_phase))
+  )
+
+ufc_moderator_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_symptom_phase_data
+)
+summary(ufc_moderator_symptom_phase_model, digits = 3)
+
+# Calculate the conditional estimate and analysis counts for each phase group.
+ufc_non_symptomatic_phase_data <- ufc_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+ufc_symptomatic_phase_data <- ufc_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+ufc_non_symptomatic_phase_prediction <- predict(
+  ufc_moderator_symptom_phase_model,
+  newmods = matrix(0, nrow = 1)
+)
+ufc_symptomatic_phase_prediction <- predict(
+  ufc_moderator_symptom_phase_model,
+  newmods = matrix(1, nrow = 1)
+)
+
+# Count each study's analysis sample once within each phase group.
+ufc_non_symptomatic_phase_counts <- analysis_descriptives(
+  ufc_non_symptomatic_phase_data
+)
+ufc_symptomatic_phase_counts <- analysis_descriptives(
+  ufc_symptomatic_phase_data
+)
+
+ufc_symptom_phase_estimates <- bind_rows(
+  tibble(
+    domain = "UFC",
+    symptom_phase = "Non-symptomatic",
+    n_effects = ufc_non_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = ufc_non_symptomatic_phase_counts$participants,
+    estimate = as.numeric(ufc_non_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(ufc_non_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(ufc_non_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(ufc_non_symptomatic_phase_prediction$ci.ub)
+  ),
+  tibble(
+    domain = "UFC",
+    symptom_phase = "Symptomatic",
+    n_effects = ufc_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = ufc_symptomatic_phase_counts$participants,
+    estimate = as.numeric(ufc_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(ufc_symptomatic_phase_prediction$se),
+    ci_lower = as.numeric(ufc_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(ufc_symptomatic_phase_prediction$ci.ub)
+  )
+)
+knitr::kable(ufc_symptom_phase_estimates, digits = 3)
+```
+
+#### Psychiatric comorbidity
+
+```{r ufc-moderator-psychiatric-comorbidity}
+ufc_primary %>%
+  filter(!is.na(comorbidity_moderator)) %>%
+  group_by(comorbidity_moderator) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# all (partially) excluded
+```
+
+## Visualization
+
+### Forest plot by symptom phase
+
+```{r ufc-forest-symptom-phases-combined, fig.width=9, fig.height=7.7}
+# Apply the prespecified symptomatic and non-symptomatic cycle-window rules.
+ufc_forest_phase_data <- add_cycle_window(ufc_primary) %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = factor(
+      moderator_symptom_phase,
+      levels = c("non-symptomatic", "symptomatic")
+    )
+  )
+
+# Fit one joint moderator model so both phase summaries come from the same model.
+ufc_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = ufc_forest_phase_data
+)
+
+# Keep the two phase datasets separate for the study rows in each panel.
+ufc_non_symptomatic_plot_data <- ufc_forest_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+ufc_symptomatic_plot_data <- ufc_forest_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+stopifnot(
+  nrow(ufc_non_symptomatic_plot_data) > 0,
+  nrow(ufc_symptomatic_plot_data) > 0,
+  identical(
+    colnames(ufc_symptom_phase_model$X),
+    c("intrcpt", "moderator_symptom_phasesymptomatic")
+  )
+)
+
+# Create the non-symptomatic panel. A moderator value of 0 selects this group.
+ufc_non_symptomatic_forest <- create_multilevel_forest_plot(
+  data = ufc_non_symptomatic_plot_data,
+  model = ufc_symptom_phase_model,
+  newmods = matrix(0, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Non-Symptomatic Phases",
+  x_label = "Hedges' g",
+  direction_left = "Lower UFC in PMD",
+  direction_right = "Higher UFC in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Create the symptomatic panel. A moderator value of 1 selects this group.
+ufc_symptomatic_forest <- create_multilevel_forest_plot(
+  data = ufc_symptomatic_plot_data,
+  model = ufc_symptom_phase_model,
+  newmods = matrix(1, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Symptomatic Phases",
+  x_label = "Hedges' g",
+  direction_left = "Lower UFC in PMD",
+  direction_right = "Higher UFC in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Use one x-axis range for the overall and both phase-specific panels.
+ufc_forest_x_limits <- common_forest_x_limits(
+  list(ufc_non_symptomatic_forest, ufc_symptomatic_forest),
+  ufc_model
+)
+ufc_non_symptomatic_forest <- apply_forest_x_limits(
+  ufc_non_symptomatic_forest,
+  ufc_forest_x_limits
+)
+ufc_symptomatic_forest <- apply_forest_x_limits(
+  ufc_symptomatic_forest,
+  ufc_forest_x_limits
+)
+
+# Create the compact top panel containing the overall pooled UFC effect.
+ufc_overall_forest <- create_overall_summary_forest_plot(
+  model = ufc_model,
+  title = "Total Cortisol Output (24h UFC)",
+  x_label = "Hedges' g",
+  direction_left = "Lower UFC in PMD",
+  direction_right = "Higher UFC in PMD",
+  x_limits = ufc_forest_x_limits,
+  digits = 2
+)
+
+# Allow more vertical space when a phase contains more independent studies.
+ufc_forest_layout <- combined_forest_layout(
+  ufc_non_symptomatic_plot_data,
+  ufc_symptomatic_plot_data,
+  study_id = "study_id"
+)
+ufc_combined_forest <- combine_cycle_window_forest_plots(
+  ufc_non_symptomatic_forest,
+  ufc_symptomatic_forest,
+  ufc_overall_forest,
+  panel_heights = ufc_forest_layout$panel_heights
+)
+
+# Draw the combined publication-style forest plot in the report.
+grid::grid.newpage()
+grid::grid.draw(ufc_combined_forest)
+
+# save as PDF for publication
+ggplot2::ggsave(
+  filename = file.path("figures", "Fig2c_UFC_combined_forest.pdf"),
+  plot = ufc_combined_forest,
+  device = grDevices::cairo_pdf,
+  width = 9,
+  height = 8.9,
+  units = "in"
+)
+```
+
+### Sunset funnel plot
+
+```{r ufc-sunset}
+# Show UFC effect precision and power in a sunset funnel plot.
+sunset_plot(ufc_primary, ufc_model)
+```
+
+# Cortisol stress response: stress reactivity
+
+Stress reactivity is the baseline-to-peak outcome. Baseline and peak were selected using the study-specific timing rules stored in the dataset. Barone 2024 remains in the systematic review but is excluded from the quantitative analysis (no cortisol increase after stressor onset)
+
+## Identify baseline, peak, and recovery
+
+- **Baseline:** the minimum cortisol value before stressor onset. The existing
+  study-specific baseline selections are retained because the available
+  pre-stressor measurements and their timing differ between studies.
+- **Peak:** the maximum cortisol value measured more than 0 and up to and
+  including 30 minutes after stressor onset.
+- **Recovery:** the minimum cortisol value measured more than 30 and up to and
+  including 60 minutes after stressor onset.
+
+## Steps for effect-size calculation
+
+For stress reactivity, change is calculated as peak cortisol minus baseline cortisol. The control-group increase is then subtracted from the PMD-group increase. A positive effect therefore means a larger cortisol increase in the PMD group. The difference in change is standardized with the pooled baseline SD and corrected for small-sample bias. The primary sampling variance uses a pre-post correlation of 0.50; 0.30, 0.70, and 0.90 are also calculated for sensitivity analyses.
+
+```{r reactivity-effect-size-check}
+# Select rows assigned to the primary stress-reactivity meta-analysis.
+reactivity_primary <- reactivity_data %>%
+  filter(
+    analysis_component == "stress_reactivity",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels.
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Morris' bias-corrected standardized difference in change scores.
+reactivity_primary <- reactivity_primary %>%
+  mutate(
+    # Keep the extracted unit label; leave it missing when it was not reported.
+    effect_input_unit = na_if(str_squish(reported_measurement_unit), ""),
+    # Use reported peak means when available and reconstructed peaks otherwise.
+    reactivity_peak_mean_pmd_used = coalesce(
+      peak_mean_pmd,
+      reconstructed_peak_mean_pmd
+    ),
+    reactivity_peak_mean_control_used = coalesce(
+      peak_mean_control,
+      reconstructed_peak_mean_control
+    ),
+    # Calculate peak minus baseline within each group.
+    reactivity_change_pmd =
+      reactivity_peak_mean_pmd_used - baseline_mean_pmd,
+    reactivity_change_control =
+      reactivity_peak_mean_control_used - baseline_mean_control,
+    # Pool the PMD and control baseline SDs.
+    reactivity_degrees_of_freedom = n_pmd + n_control - 2,
+    reactivity_pooled_baseline_sd = sqrt(
+      ((n_pmd - 1) * baseline_sd_pmd^2 +
+         (n_control - 1) * baseline_sd_control^2) /
+        reactivity_degrees_of_freedom
+    ),
+    # Subtract the control increase from the PMD increase and standardize it.
+    reactivity_unadjusted_effect =
+      (reactivity_change_pmd - reactivity_change_control) /
+        reactivity_pooled_baseline_sd,
+    # Apply the exact Hedges correction for small-sample bias.
+    reactivity_small_sample_correction = exp(
+      lgamma(reactivity_degrees_of_freedom / 2) -
+        0.5 * log(reactivity_degrees_of_freedom / 2) -
+        lgamma((reactivity_degrees_of_freedom - 1) / 2)
+    ),
+    yi =
+      reactivity_small_sample_correction * reactivity_unadjusted_effect,
+    # Calculate sampling variances for all prespecified correlations.
+    vi_r30 = 2 * (1 - 0.30) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi = 2 * (1 - 0.50) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r70 = 2 * (1 - 0.70) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r90 = 2 * (1 - 0.90) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    effect_standard_error = sqrt(vi),
+    effect_ci_lower = yi - qnorm(0.975) * effect_standard_error,
+    effect_ci_upper = yi + qnorm(0.975) * effect_standard_error
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+```
+
+## Descriptive statistics
+
+```{r reactivity-descriptives}
+# numbers of studies, participants, and effect sizes (stress reactivity)
+analysis_descriptives(reactivity_primary) %>% knitr::kable()
+```
+
+## Main three-level model
+
+```{r reactivity-main-model}
+# Fit the main reactivity model while accounting for several effects from one study.
+reactivity_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_primary
+)
+# Calculate the expected range for the true effect in a future study.
+reactivity_prediction <- predict(reactivity_model)
+# Collect the main model results in one row for display.
+reactivity_model_result <- tibble(
+  analysis = "Stress reactivity",
+  n_effects = reactivity_model$k,
+  estimate = as.numeric(reactivity_model$b[1]),
+  standard_error = reactivity_model$se[1],
+  ci_lower = reactivity_model$ci.lb[1],
+  ci_upper = reactivity_model$ci.ub[1],
+  prediction_lower = reactivity_prediction$pi.lb[1],
+  prediction_upper = reactivity_prediction$pi.ub[1],
+  p_value = reactivity_model$pval[1],
+  study_variance = reactivity_model$sigma2[1],
+  effect_variance = reactivity_model$sigma2[2]
+)
+# Display the pooled stress-reactivity result.
+knitr::kable(reactivity_model_result, digits = 3)
+# Print the prediction interval for a future true effect.
+reactivity_prediction
+```
+
+### Model fit
+
+```{r reactivity-model-fit}
+# Fit a comparison model without level 2 variance
+reactivity_no_level2_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(NA, 0),
+  method = "REML",
+  test = "t",
+  data = reactivity_primary
+)
+# Compare the model without level 2 variance with the full three-level model
+anova(reactivity_model, reactivity_no_level2_variance)
+
+# Fit a comparison model without level 3 (between study) variance
+reactivity_no_level3_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(0, NA),
+  method = "REML",
+  test = "t",
+  data = reactivity_primary
+)
+# Compare the model without level 3 variance with the full three-level model.
+anova(reactivity_model, reactivity_no_level3_variance)
+```
+
+### Heterogeneity per level
+
+```{r reactivity-heterogeneity}
+# Divide total variation into sampling error, level 2, and level 3 variation.
+reactivity_heterogeneity <- dmetar::mlm.variance.distribution(reactivity_model)
+# Show the percentage of total variation at each level.
+reactivity_heterogeneity
+# Plot the heterogeneity distribution across the three levels.
+plot(reactivity_heterogeneity)
+```
+
+## Sensitivity analyses: alternative pre-post correlations
+
+### Baseline-to-peak correlation: r = 0.30
+
+```{r reactivity-sensitivity-r30}
+# Keep effects with a valid sampling variance under the r = 0.30 assumption.
+reactivity_r30_data <- reactivity_primary %>%
+  filter(is.finite(vi_r30), vi_r30 > 0)
+
+# Fit the reactivity model using the sampling variances calculated with r = 0.30.
+reactivity_r30_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r30,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_r30_data
+)
+reactivity_r30_prediction <- predict(reactivity_r30_model)
+
+# Store the result from this correlation assumption for the comparison table.
+reactivity_r30_result <- tibble(
+  assumption = "r = 0.30",
+  n_effects = reactivity_r30_model$k,
+  estimate = as.numeric(reactivity_r30_model$b[1]),
+  standard_error = reactivity_r30_model$se[1],
+  ci_lower = reactivity_r30_model$ci.lb[1],
+  ci_upper = reactivity_r30_model$ci.ub[1],
+  prediction_lower = reactivity_r30_prediction$pi.lb[1],
+  prediction_upper = reactivity_r30_prediction$pi.ub[1],
+  p_value = reactivity_r30_model$pval[1],
+  study_variance = reactivity_r30_model$sigma2[1],
+  effect_variance = reactivity_r30_model$sigma2[2]
+)
+```
+
+### Baseline-to-peak correlation: r = 0.50
+
+```{r reactivity-sensitivity-r50}
+# Keep effects with a valid sampling variance under the r = 0.50 assumption.
+reactivity_r50_data <- reactivity_primary %>%
+  filter(is.finite(vi), vi > 0)
+
+# Fit the reactivity model using the sampling variances calculated with r = 0.50.
+reactivity_r50_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_r50_data
+)
+reactivity_r50_prediction <- predict(reactivity_r50_model)
+
+# Store the result from this correlation assumption for the comparison table.
+reactivity_r50_result <- tibble(
+  assumption = "r = 0.50",
+  n_effects = reactivity_r50_model$k,
+  estimate = as.numeric(reactivity_r50_model$b[1]),
+  standard_error = reactivity_r50_model$se[1],
+  ci_lower = reactivity_r50_model$ci.lb[1],
+  ci_upper = reactivity_r50_model$ci.ub[1],
+  prediction_lower = reactivity_r50_prediction$pi.lb[1],
+  prediction_upper = reactivity_r50_prediction$pi.ub[1],
+  p_value = reactivity_r50_model$pval[1],
+  study_variance = reactivity_r50_model$sigma2[1],
+  effect_variance = reactivity_r50_model$sigma2[2]
+)
+```
+
+### Baseline-to-peak correlation: r = 0.70
+
+```{r reactivity-sensitivity-r70}
+# Keep effects with a valid sampling variance under the r = 0.70 assumption.
+reactivity_r70_data <- reactivity_primary %>%
+  filter(is.finite(vi_r70), vi_r70 > 0)
+
+# Fit the reactivity model using the sampling variances calculated with r = 0.70.
+reactivity_r70_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r70,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_r70_data
+)
+reactivity_r70_prediction <- predict(reactivity_r70_model)
+
+# Store the result from this correlation assumption for the comparison table.
+reactivity_r70_result <- tibble(
+  assumption = "r = 0.70",
+  n_effects = reactivity_r70_model$k,
+  estimate = as.numeric(reactivity_r70_model$b[1]),
+  standard_error = reactivity_r70_model$se[1],
+  ci_lower = reactivity_r70_model$ci.lb[1],
+  ci_upper = reactivity_r70_model$ci.ub[1],
+  prediction_lower = reactivity_r70_prediction$pi.lb[1],
+  prediction_upper = reactivity_r70_prediction$pi.ub[1],
+  p_value = reactivity_r70_model$pval[1],
+  study_variance = reactivity_r70_model$sigma2[1],
+  effect_variance = reactivity_r70_model$sigma2[2]
+)
+```
+
+### Baseline-to-peak correlation: r = 0.90
+
+```{r reactivity-sensitivity-r90}
+# Keep effects with a valid sampling variance under the r = 0.90 assumption.
+reactivity_r90_data <- reactivity_primary %>%
+  filter(is.finite(vi_r90), vi_r90 > 0)
+
+# Fit the reactivity model using the sampling variances calculated with r = 0.90.
+reactivity_r90_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r90,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_r90_data
+)
+reactivity_r90_prediction <- predict(reactivity_r90_model)
+
+# Store the result from this correlation assumption for the comparison table.
+reactivity_r90_result <- tibble(
+  assumption = "r = 0.90",
+  n_effects = reactivity_r90_model$k,
+  estimate = as.numeric(reactivity_r90_model$b[1]),
+  standard_error = reactivity_r90_model$se[1],
+  ci_lower = reactivity_r90_model$ci.lb[1],
+  ci_upper = reactivity_r90_model$ci.ub[1],
+  prediction_lower = reactivity_r90_prediction$pi.lb[1],
+  prediction_upper = reactivity_r90_prediction$pi.ub[1],
+  p_value = reactivity_r90_model$pval[1],
+  study_variance = reactivity_r90_model$sigma2[1],
+  effect_variance = reactivity_r90_model$sigma2[2]
+)
+```
+
+### Comparison of correlation assumptions
+
+```{r reactivity-sensitivity-comparison}
+reactivity_correlation_results <- bind_rows(
+  reactivity_r30_result,
+  reactivity_r50_result,
+  reactivity_r70_result,
+  reactivity_r90_result
+)
+knitr::kable(reactivity_correlation_results, digits = 3)
+```
+
+### Separate analyses per symptom phase
+
+#### Non-symptomatic phase
+
+```{r reactivity-non-symptomatic-model}
+# Select effects measured in the non-symptomatic phase.
+reactivity_fol_data <- reactivity_primary %>%
+  filter(moderator_symptom_phase == "FOL")
+
+# Fit a separate three-level model for the non-symptomatic phase.
+reactivity_fol_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_fol_data
+)
+reactivity_fol_prediction <- predict(reactivity_fol_model)
+reactivity_fol_result <- tibble(
+  analysis = "Stress reactivity: FOL",
+  n_effects = reactivity_fol_model$k,
+  estimate = as.numeric(reactivity_fol_model$b[1]),
+  standard_error = reactivity_fol_model$se[1],
+  ci_lower = reactivity_fol_model$ci.lb[1],
+  ci_upper = reactivity_fol_model$ci.ub[1],
+  prediction_lower = reactivity_fol_prediction$pi.lb[1],
+  prediction_upper = reactivity_fol_prediction$pi.ub[1],
+  p_value = reactivity_fol_model$pval[1],
+  study_variance = reactivity_fol_model$sigma2[1],
+  effect_variance = reactivity_fol_model$sigma2[2]
+)
+knitr::kable(reactivity_fol_result, digits = 3)
+```
+
+#### Symptomatic phase
+
+```{r reactivity-symptomatic-model}
+# Select effects measured in the symptomatic phase.
+reactivity_lut_data <- reactivity_primary %>%
+  filter(moderator_symptom_phase == "LUT")
+
+# Fit a separate three-level model for the symptomatic phase.
+reactivity_lut_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_lut_data
+)
+reactivity_lut_prediction <- predict(reactivity_lut_model)
+reactivity_lut_result <- tibble(
+  analysis = "Stress reactivity: LUT",
+  n_effects = reactivity_lut_model$k,
+  estimate = as.numeric(reactivity_lut_model$b[1]),
+  standard_error = reactivity_lut_model$se[1],
+  ci_lower = reactivity_lut_model$ci.lb[1],
+  ci_upper = reactivity_lut_model$ci.ub[1],
+  prediction_lower = reactivity_lut_prediction$pi.lb[1],
+  prediction_upper = reactivity_lut_prediction$pi.ub[1],
+  p_value = reactivity_lut_model$pval[1],
+  study_variance = reactivity_lut_model$sigma2[1],
+  effect_variance = reactivity_lut_model$sigma2[2]
+)
+knitr::kable(reactivity_lut_result, digits = 3)
+```
+
+## Group difference in baseline and peak cortisol levels
+
+### Baseline cortisol level
+
+```{r reactivity-baseline-level}
+# Select baseline measurements included in the secondary analysis.
+reactivity_baseline <- reactivity_data %>%
+  filter(
+    analysis_component == "baseline_level",
+    data_type == "effect_size"
+  ) %>%
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control at baseline.
+reactivity_baseline <- metafor::escalc(
+  measure = "SMD",
+  m1i = level_mean_pmd,
+  sd1i = level_sd_pmd,
+  n1i = n_pmd,
+  m2i = level_mean_control,
+  sd2i = level_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = reactivity_baseline,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+# Fit the three-level model for baseline cortisol.
+reactivity_baseline_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_baseline
+)
+reactivity_baseline_prediction <- predict(reactivity_baseline_model)
+reactivity_baseline_result <- tibble(
+  analysis = "baseline_level",
+  n_effects = reactivity_baseline_model$k,
+  estimate = as.numeric(reactivity_baseline_model$b[1]),
+  standard_error = reactivity_baseline_model$se[1],
+  ci_lower = reactivity_baseline_model$ci.lb[1],
+  ci_upper = reactivity_baseline_model$ci.ub[1],
+  prediction_lower = reactivity_baseline_prediction$pi.lb[1],
+  prediction_upper = reactivity_baseline_prediction$pi.ub[1],
+  p_value = reactivity_baseline_model$pval[1],
+  study_variance = reactivity_baseline_model$sigma2[1],
+  effect_variance = reactivity_baseline_model$sigma2[2]
+)
+knitr::kable(reactivity_baseline_result, digits = 3)
+```
+
+### Peak cortisol level
+
+```{r reactivity-peak-level}
+# Select peak measurements included in the secondary analysis.
+reactivity_peak <- reactivity_data %>%
+  filter(
+    analysis_component == "peak_level",
+    data_type == "effect_size"
+  ) %>%
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control at the selected peak.
+reactivity_peak <- metafor::escalc(
+  measure = "SMD",
+  m1i = level_mean_pmd,
+  sd1i = level_sd_pmd,
+  n1i = n_pmd,
+  m2i = level_mean_control,
+  sd2i = level_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = reactivity_peak,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+# Fit the three-level model for peak cortisol.
+reactivity_peak_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_peak
+)
+reactivity_peak_prediction <- predict(reactivity_peak_model)
+reactivity_peak_result <- tibble(
+  analysis = "peak_level",
+  n_effects = reactivity_peak_model$k,
+  estimate = as.numeric(reactivity_peak_model$b[1]),
+  standard_error = reactivity_peak_model$se[1],
+  ci_lower = reactivity_peak_model$ci.lb[1],
+  ci_upper = reactivity_peak_model$ci.ub[1],
+  prediction_lower = reactivity_peak_prediction$pi.lb[1],
+  prediction_upper = reactivity_peak_prediction$pi.ub[1],
+  p_value = reactivity_peak_model$pval[1],
+  study_variance = reactivity_peak_model$sigma2[1],
+  effect_variance = reactivity_peak_model$sigma2[2]
+)
+knitr::kable(reactivity_peak_result, digits = 3)
+```
+
+## Moderator analyses
+
+### Meta-regressions
+
+#### Time to peak
+
+```{r reactivity-moderator-time-to-peak}
+# Test whether the selected time to peak is related to the reactivity effect.
+reactivity_time_to_peak_data <- reactivity_primary %>%
+  filter(!is.na(moderator_time_to_peak_minutes))
+
+reactivity_time_to_peak_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_time_to_peak_minutes,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_time_to_peak_data
+)
+summary(reactivity_time_to_peak_model, digits = 3)
+```
+
+#### Mean age
+
+```{r reactivity-moderator-mean-age}
+# Test whether mean participant age is related to the reactivity effect.
+reactivity_mean_age_data <- reactivity_primary %>%
+  filter(!is.na(mean_age_years))
+
+reactivity_mean_age_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ mean_age_years,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_mean_age_data
+)
+summary(reactivity_mean_age_model, digits = 3)
+```
+
+#### Publication year
+
+```{r reactivity-moderator-publication-year}
+# Test whether publication year is related to the reactivity effect.
+reactivity_publication_year_data <- reactivity_primary %>%
+  filter(!is.na(publication_year))
+
+reactivity_publication_year_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ publication_year,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_publication_year_data
+)
+summary(reactivity_publication_year_model, digits = 3)
+```
+
+#### Study quality
+
+```{r reactivity-moderator-study-quality}
+# Test whether overall study quality is related to the reactivity effect.
+reactivity_quality_data <- reactivity_primary %>%
+  filter(!is.na(quality_overall))
+
+reactivity_quality_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ quality_overall,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_quality_data
+)
+summary(reactivity_quality_model, digits = 3)
+```
+
+### Subgroup analyses
+
+#### Symptom phase (symptomatic versus non-symptomatic)
+
+```{r reactivity-moderator-symptom-phase}
+reactivity_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  group_by(moderator_symptom_phase) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed symptom-phase groups.
+reactivity_symptom_phase_data <- reactivity_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = droplevels(factor(moderator_symptom_phase))
+  )
+
+reactivity_moderator_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_symptom_phase_data
+)
+summary(reactivity_moderator_symptom_phase_model, digits = 3)
+
+# Calculate the conditional estimate and analysis counts for each phase group.
+reactivity_non_symptomatic_phase_data <- reactivity_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "FOL")
+reactivity_symptomatic_phase_data <- reactivity_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "LUT")
+
+reactivity_non_symptomatic_phase_prediction <- predict(
+  reactivity_moderator_symptom_phase_model,
+  newmods = matrix(0, nrow = 1)
+)
+reactivity_symptomatic_phase_prediction <- predict(
+  reactivity_moderator_symptom_phase_model,
+  newmods = matrix(1, nrow = 1)
+)
+
+# Count each study's analysis sample once within each phase group.
+reactivity_non_symptomatic_phase_counts <- analysis_descriptives(
+  reactivity_non_symptomatic_phase_data
+)
+reactivity_symptomatic_phase_counts <- analysis_descriptives(
+  reactivity_symptomatic_phase_data
+)
+
+reactivity_symptom_phase_estimates <- bind_rows(
+  tibble(
+    domain = "Stress reactivity",
+    symptom_phase = "Non-symptomatic (FOL)",
+    n_effects = reactivity_non_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = reactivity_non_symptomatic_phase_counts$participants,
+    estimate = as.numeric(
+      reactivity_non_symptomatic_phase_prediction$pred
+    ),
+    standard_error = as.numeric(
+      reactivity_non_symptomatic_phase_prediction$se
+    ),
+    ci_lower = as.numeric(
+      reactivity_non_symptomatic_phase_prediction$ci.lb
+    ),
+    ci_upper = as.numeric(
+      reactivity_non_symptomatic_phase_prediction$ci.ub
+    )
+  ),
+  tibble(
+    domain = "Stress reactivity",
+    symptom_phase = "Symptomatic (LUT)",
+    n_effects = reactivity_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = reactivity_symptomatic_phase_counts$participants,
+    estimate = as.numeric(reactivity_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(
+      reactivity_symptomatic_phase_prediction$se
+    ),
+    ci_lower = as.numeric(reactivity_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(reactivity_symptomatic_phase_prediction$ci.ub)
+  )
+)
+knitr::kable(reactivity_symptom_phase_estimates, digits = 3)
+```
+
+#### Specimen
+
+```{r reactivity-moderator-specimen}
+reactivity_primary %>%
+  filter(!is.na(specimen)) %>%
+  group_by(specimen) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed specimen types.
+reactivity_specimen_data <- reactivity_primary %>%
+  filter(!is.na(specimen)) %>%
+  mutate(specimen = droplevels(factor(specimen)))
+
+reactivity_specimen_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ specimen,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_specimen_data
+)
+summary(reactivity_specimen_model, digits = 3)
+```
+
+#### PMD subtype
+
+```{r reactivity-moderator-pmd-subtype}
+reactivity_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  group_by(pmd_subtype) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed PMD subtypes.
+reactivity_pmd_subtype_data <- reactivity_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  mutate(pmd_subtype = droplevels(factor(pmd_subtype)))
+
+reactivity_pmd_subtype_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_subtype,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_pmd_subtype_data
+)
+summary(reactivity_pmd_subtype_model, digits = 3)
+```
+
+#### PMD assessment
+
+```{r reactivity-moderator-pmd-assessment}
+reactivity_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  group_by(pmd_assessment) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed PMD assessment methods.
+reactivity_pmd_assessment_data <- reactivity_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  mutate(pmd_assessment = droplevels(factor(pmd_assessment)))
+
+reactivity_pmd_assessment_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_assessment,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_pmd_assessment_data
+)
+summary(reactivity_pmd_assessment_model, digits = 3)
+```
+
+#### Stress task
+
+```{r reactivity-moderator-stress-task}
+reactivity_primary %>%
+  filter(!is.na(moderator_stress_task)) %>%
+  group_by(moderator_stress_task) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed stress tasks.
+reactivity_stress_task_data <- reactivity_primary %>%
+  filter(!is.na(moderator_stress_task)) %>%
+  mutate(
+    moderator_stress_task = droplevels(factor(moderator_stress_task))
+  )
+
+reactivity_stress_task_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_stress_task,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_stress_task_data
+)
+summary(reactivity_stress_task_model, digits = 3)
+```
+
+#### Time of day
+
+```{r reactivity-moderator-time-of-day}
+reactivity_primary %>%
+  filter(!is.na(moderator_time_of_day)) %>%
+  group_by(moderator_time_of_day) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects between the observed times of day.
+reactivity_time_of_day_data <- reactivity_primary %>%
+  filter(!is.na(moderator_time_of_day)) %>%
+  mutate(
+    moderator_time_of_day = droplevels(factor(moderator_time_of_day))
+  )
+
+reactivity_time_of_day_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_time_of_day,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_time_of_day_data
+)
+summary(reactivity_time_of_day_model, digits = 3)
+```
+
+#### Psychiatric comorbidity
+
+```{r reactivity-moderator-psychiatric-comorbidity}
+reactivity_primary %>%
+  filter(!is.na(comorbidity_moderator)) %>%
+  group_by(comorbidity_moderator) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare reactivity effects according to psychiatric-comorbidity handling,
+# retaining studies that did not report this information as a separate group.
+reactivity_comorbidity_data <- reactivity_primary %>%
+  filter(!is.na(comorbidity_moderator)) %>%
+  mutate(
+    comorbidity_moderator = droplevels(factor(comorbidity_moderator))
+  )
+
+reactivity_comorbidity_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ comorbidity_moderator,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_comorbidity_data
+)
+summary(reactivity_comorbidity_model, digits = 3)
+```
+
+## Visualization
+
+### Forest plot by symptom phase
+
+```{r reactivity-forest-symptom-phases-combined, fig.width=9, fig.height=12.5}
+# Reapply the common cycle-window rules instead of using stored phase codes.
+reactivity_forest_phase_data <- add_cycle_window(reactivity_primary) %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = factor(
+      moderator_symptom_phase,
+      levels = c("non-symptomatic", "symptomatic")
+    )
+  )
+
+# Fit one joint moderator model so both phase summaries come from the same model.
+reactivity_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = reactivity_forest_phase_data
+)
+
+# Keep the two phase datasets separate for the study rows in each panel.
+reactivity_non_symptomatic_plot_data <- reactivity_forest_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+reactivity_symptomatic_plot_data <- reactivity_forest_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+stopifnot(
+  nrow(reactivity_non_symptomatic_plot_data) > 0,
+  nrow(reactivity_symptomatic_plot_data) > 0,
+  identical(
+    colnames(reactivity_symptom_phase_model$X),
+    c("intrcpt", "moderator_symptom_phasesymptomatic")
+  )
+)
+
+# Create the non-symptomatic panel. A moderator value of 0 selects this group.
+reactivity_non_symptomatic_forest <- create_multilevel_forest_plot(
+  data = reactivity_non_symptomatic_plot_data,
+  model = reactivity_symptom_phase_model,
+  newmods = matrix(0, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Non-Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller increase in PMD",
+  direction_right = "Larger increase in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Create the symptomatic panel. A moderator value of 1 selects this group.
+reactivity_symptomatic_forest <- create_multilevel_forest_plot(
+  data = reactivity_symptomatic_plot_data,
+  model = reactivity_symptom_phase_model,
+  newmods = matrix(1, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Symptomatic Phases",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller increase in PMD",
+  direction_right = "Larger increase in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Use one x-axis range for the overall and both phase-specific panels.
+reactivity_forest_x_limits <- common_forest_x_limits(
+  list(reactivity_non_symptomatic_forest, reactivity_symptomatic_forest),
+  reactivity_model
+)
+reactivity_non_symptomatic_forest <- apply_forest_x_limits(
+  reactivity_non_symptomatic_forest,
+  reactivity_forest_x_limits
+)
+reactivity_symptomatic_forest <- apply_forest_x_limits(
+  reactivity_symptomatic_forest,
+  reactivity_forest_x_limits
+)
+
+# Create the compact top panel containing the overall stress-reactivity effect.
+reactivity_overall_forest <- create_overall_summary_forest_plot(
+  model = reactivity_model,
+  title = "Cortisol Stress Reactivity",
+  x_label = "Morris g[PPC2]",
+  direction_left = "Smaller increase in PMD",
+  direction_right = "Larger increase in PMD",
+  x_limits = reactivity_forest_x_limits,
+  digits = 2
+)
+
+# Allow more vertical space when a phase contains more independent studies.
+reactivity_forest_layout <- combined_forest_layout(
+  reactivity_non_symptomatic_plot_data,
+  reactivity_symptomatic_plot_data,
+  study_id = "study_id"
+)
+reactivity_combined_forest <- combine_cycle_window_forest_plots(
+  reactivity_non_symptomatic_forest,
+  reactivity_symptomatic_forest,
+  reactivity_overall_forest,
+  panel_heights = reactivity_forest_layout$panel_heights
+)
+
+# Draw the combined publication-style forest plot in the report.
+grid::grid.newpage()
+grid::grid.draw(reactivity_combined_forest)
+
+# save as PDF for publication
+ggplot2::ggsave(
+  filename = file.path("figures", "Fig3a_reactivity_combined_forest.pdf"),
+  plot = reactivity_combined_forest,
+  device = grDevices::cairo_pdf,
+  width = 9,
+  height = reactivity_forest_layout$total_height,
+  units = "in",
+  limitsize = FALSE
+)
+```
+
+### Sunset funnel plot
+
+```{r reactivity-sunset}
+# Show stress-reactivity effect precision and power in a sunset funnel plot.
+sunset_plot(reactivity_primary, reactivity_model)
+```
+
+# Cortisol stress response: stress recovery
+
+## Steps for effect-size calculation
+
+For stress recovery, decline is calculated as peak cortisol minus the selected recovery measurement. The control-group decline is then subtracted from the PMD-group decline. A positive effect therefore means a larger post-peak decrease in the PMD group. The difference in decline is standardized with the pooled peak SD and corrected for small-sample bias. The primary sampling variance uses a pre-post correlation of 0.50; 0.30, 0.70, and 0.90 are also calculated for sensitivity analyses.
+
+```{r recovery-effect-size-check}
+# Select rows assigned to the primary stress-recovery meta-analysis.
+recovery_primary <- recovery_data %>%
+  filter(
+    analysis_component == "stress_recovery",
+    data_type == "effect_size"
+  ) %>%
+  # Store study and effect IDs as categories used to define the model levels.
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Morris' bias-corrected standardized difference in decline scores.
+recovery_primary <- recovery_primary %>%
+  mutate(
+    # Keep the extracted unit label; leave it missing when it was not reported.
+    effect_input_unit = na_if(str_squish(reported_measurement_unit), ""),
+    # Calculate peak minus recovery within each group.
+    recovery_decline_pmd = peak_mean_pmd - recovery_mean_pmd,
+    recovery_decline_control = peak_mean_control - recovery_mean_control,
+    # Pool the PMD and control peak SDs.
+    recovery_degrees_of_freedom = n_pmd + n_control - 2,
+    recovery_pooled_peak_sd = sqrt(
+      ((n_pmd - 1) * peak_sd_pmd^2 +
+         (n_control - 1) * peak_sd_control^2) /
+        recovery_degrees_of_freedom
+    ),
+    # Subtract the control decline from the PMD decline and standardize it.
+    recovery_unadjusted_effect =
+      (recovery_decline_pmd - recovery_decline_control) /
+        recovery_pooled_peak_sd,
+    # Apply the exact Hedges correction for small-sample bias.
+    recovery_small_sample_correction = exp(
+      lgamma(recovery_degrees_of_freedom / 2) -
+        0.5 * log(recovery_degrees_of_freedom / 2) -
+        lgamma((recovery_degrees_of_freedom - 1) / 2)
+    ),
+    yi =
+      recovery_small_sample_correction * recovery_unadjusted_effect,
+    # Calculate sampling variances for all prespecified correlations.
+    vi_r30 = 2 * (1 - 0.30) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi = 2 * (1 - 0.50) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r70 = 2 * (1 - 0.70) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    vi_r90 = 2 * (1 - 0.90) *
+      (1 / n_pmd + 1 / n_control) +
+      yi^2 / (2 * (n_pmd + n_control)),
+    effect_standard_error = sqrt(vi),
+    effect_ci_lower = yi - qnorm(0.975) * effect_standard_error,
+    effect_ci_upper = yi + qnorm(0.975) * effect_standard_error
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+```
+
+## Descriptive statistics
+
+```{r recovery-descriptives}
+# numbers of studies, participants, and effect sizes (stress recovery)
+analysis_descriptives(recovery_primary) %>% knitr::kable()
+```
+
+## Main three-level model
+
+```{r recovery-main-model}
+# Fit the main recovery model while accounting for several effects from one study.
+recovery_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_primary
+)
+# Calculate the expected range for the true effect in a future study.
+recovery_prediction <- predict(recovery_model)
+# Collect the main model results in one row for display.
+recovery_model_result <- tibble(
+  analysis = "Stress recovery",
+  n_effects = recovery_model$k,
+  estimate = as.numeric(recovery_model$b[1]),
+  standard_error = recovery_model$se[1],
+  ci_lower = recovery_model$ci.lb[1],
+  ci_upper = recovery_model$ci.ub[1],
+  prediction_lower = recovery_prediction$pi.lb[1],
+  prediction_upper = recovery_prediction$pi.ub[1],
+  p_value = recovery_model$pval[1],
+  study_variance = recovery_model$sigma2[1],
+  effect_variance = recovery_model$sigma2[2]
+)
+# Display the pooled stress-recovery result.
+knitr::kable(recovery_model_result, digits = 3)
+# Print the prediction interval for a future true effect.
+recovery_prediction
+```
+
+### Model fit
+
+```{r recovery-model-fit}
+# Fit a comparison model without level 2 variance
+recovery_no_level2_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(NA, 0),
+  method = "REML",
+  test = "t",
+  data = recovery_primary
+)
+# Compare the model without level 2 variance with the full three-level model
+anova(recovery_model, recovery_no_level2_variance)
+
+# Fit a comparison model without level 3 (between study) variance
+recovery_no_level3_variance <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  sigma2 = c(0, NA),
+  method = "REML",
+  test = "t",
+  data = recovery_primary
+)
+# Compare the model without level 3 variance with the full three-level model.
+anova(recovery_model, recovery_no_level3_variance)
+```
+
+### Heterogeneity per level
+
+```{r recovery-heterogeneity}
+# Divide total variation into sampling error, level 2, and level 3 variation.
+recovery_heterogeneity <- dmetar::mlm.variance.distribution(recovery_model)
+# Show the percentage of total variation at each level.
+recovery_heterogeneity
+# Plot the heterogeneity distribution across the three levels.
+plot(recovery_heterogeneity)
+```
+
+## Sensitivity analyses: alternative pre-post correlations
+
+### Peak-to-recovery correlation: r = 0.30
+
+```{r recovery-sensitivity-r30}
+# Keep effects with a valid sampling variance under the r = 0.30 assumption.
+recovery_r30_data <- recovery_primary %>%
+  filter(is.finite(vi_r30), vi_r30 > 0)
+
+# Fit the recovery model using the sampling variances calculated with r = 0.30.
+recovery_r30_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r30,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_r30_data
+)
+recovery_r30_prediction <- predict(recovery_r30_model)
+
+# Store the result from this correlation assumption for the comparison table.
+recovery_r30_result <- tibble(
+  assumption = "r = 0.30",
+  n_effects = recovery_r30_model$k,
+  estimate = as.numeric(recovery_r30_model$b[1]),
+  standard_error = recovery_r30_model$se[1],
+  ci_lower = recovery_r30_model$ci.lb[1],
+  ci_upper = recovery_r30_model$ci.ub[1],
+  prediction_lower = recovery_r30_prediction$pi.lb[1],
+  prediction_upper = recovery_r30_prediction$pi.ub[1],
+  p_value = recovery_r30_model$pval[1],
+  study_variance = recovery_r30_model$sigma2[1],
+  effect_variance = recovery_r30_model$sigma2[2]
+)
+```
+
+### Peak-to-recovery correlation: r = 0.50
+
+```{r recovery-sensitivity-r50}
+# Keep effects with a valid sampling variance under the r = 0.50 assumption.
+recovery_r50_data <- recovery_primary %>%
+  filter(is.finite(vi), vi > 0)
+
+# Fit the recovery model using the sampling variances calculated with r = 0.50.
+recovery_r50_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_r50_data
+)
+recovery_r50_prediction <- predict(recovery_r50_model)
+
+# Store the result from this correlation assumption for the comparison table.
+recovery_r50_result <- tibble(
+  assumption = "r = 0.50",
+  n_effects = recovery_r50_model$k,
+  estimate = as.numeric(recovery_r50_model$b[1]),
+  standard_error = recovery_r50_model$se[1],
+  ci_lower = recovery_r50_model$ci.lb[1],
+  ci_upper = recovery_r50_model$ci.ub[1],
+  prediction_lower = recovery_r50_prediction$pi.lb[1],
+  prediction_upper = recovery_r50_prediction$pi.ub[1],
+  p_value = recovery_r50_model$pval[1],
+  study_variance = recovery_r50_model$sigma2[1],
+  effect_variance = recovery_r50_model$sigma2[2]
+)
+```
+
+### Peak-to-recovery correlation: r = 0.70
+
+```{r recovery-sensitivity-r70}
+# Keep effects with a valid sampling variance under the r = 0.70 assumption.
+recovery_r70_data <- recovery_primary %>%
+  filter(is.finite(vi_r70), vi_r70 > 0)
+
+# Fit the recovery model using the sampling variances calculated with r = 0.70.
+recovery_r70_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r70,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_r70_data
+)
+recovery_r70_prediction <- predict(recovery_r70_model)
+
+# Store the result from this correlation assumption for the comparison table.
+recovery_r70_result <- tibble(
+  assumption = "r = 0.70",
+  n_effects = recovery_r70_model$k,
+  estimate = as.numeric(recovery_r70_model$b[1]),
+  standard_error = recovery_r70_model$se[1],
+  ci_lower = recovery_r70_model$ci.lb[1],
+  ci_upper = recovery_r70_model$ci.ub[1],
+  prediction_lower = recovery_r70_prediction$pi.lb[1],
+  prediction_upper = recovery_r70_prediction$pi.ub[1],
+  p_value = recovery_r70_model$pval[1],
+  study_variance = recovery_r70_model$sigma2[1],
+  effect_variance = recovery_r70_model$sigma2[2]
+)
+```
+
+### Peak-to-recovery correlation: r = 0.90
+
+```{r recovery-sensitivity-r90}
+# Keep effects with a valid sampling variance under the r = 0.90 assumption.
+recovery_r90_data <- recovery_primary %>%
+  filter(is.finite(vi_r90), vi_r90 > 0)
+
+# Fit the recovery model using the sampling variances calculated with r = 0.90.
+recovery_r90_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi_r90,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_r90_data
+)
+recovery_r90_prediction <- predict(recovery_r90_model)
+
+# Store the result from this correlation assumption for the comparison table.
+recovery_r90_result <- tibble(
+  assumption = "r = 0.90",
+  n_effects = recovery_r90_model$k,
+  estimate = as.numeric(recovery_r90_model$b[1]),
+  standard_error = recovery_r90_model$se[1],
+  ci_lower = recovery_r90_model$ci.lb[1],
+  ci_upper = recovery_r90_model$ci.ub[1],
+  prediction_lower = recovery_r90_prediction$pi.lb[1],
+  prediction_upper = recovery_r90_prediction$pi.ub[1],
+  p_value = recovery_r90_model$pval[1],
+  study_variance = recovery_r90_model$sigma2[1],
+  effect_variance = recovery_r90_model$sigma2[2]
+)
+```
+
+### Comparison of correlation assumptions
+
+```{r recovery-sensitivity-comparison}
+recovery_correlation_results <- bind_rows(
+  recovery_r30_result,
+  recovery_r50_result,
+  recovery_r70_result,
+  recovery_r90_result
+)
+knitr::kable(recovery_correlation_results, digits = 3)
+```
+
+## Recovery cortisol level
+
+```{r recovery-level}
+# Select recovery measurements included in the secondary analysis.
+recovery_level <- recovery_data %>%
+  filter(
+    analysis_component == "recovery_level",
+    data_type == "effect_size"
+  ) %>%
+  mutate(
+    study_id = factor(study_id),
+    effect_id = factor(effect_id)
+  )
+
+# Calculate Hedges' g for PMD minus control at the recovery measurement.
+recovery_level <- metafor::escalc(
+  measure = "SMD",
+  m1i = level_mean_pmd,
+  sd1i = level_sd_pmd,
+  n1i = n_pmd,
+  m2i = level_mean_control,
+  sd2i = level_sd_control,
+  n2i = n_control,
+  correct = TRUE,
+  data = recovery_level,
+  append = TRUE
+) %>%
+  as_tibble() %>%
+  mutate(
+    yi = as.numeric(yi),
+    vi = as.numeric(vi)
+  ) %>%
+  filter(
+    is.finite(yi),
+    is.finite(vi),
+    vi > 0
+  )
+
+# Fit the three-level model for the recovery cortisol level.
+recovery_level_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_level
+)
+recovery_level_prediction <- predict(recovery_level_model)
+recovery_level_result <- tibble(
+  analysis = "recovery_level",
+  n_effects = recovery_level_model$k,
+  estimate = as.numeric(recovery_level_model$b[1]),
+  standard_error = recovery_level_model$se[1],
+  ci_lower = recovery_level_model$ci.lb[1],
+  ci_upper = recovery_level_model$ci.ub[1],
+  prediction_lower = recovery_level_prediction$pi.lb[1],
+  prediction_upper = recovery_level_prediction$pi.ub[1],
+  p_value = recovery_level_model$pval[1],
+  study_variance = recovery_level_model$sigma2[1],
+  effect_variance = recovery_level_model$sigma2[2]
+)
+knitr::kable(recovery_level_result, digits = 3)
+```
+
+## Moderator analyses
+
+### Meta-regressions
+
+#### Time to recovery measurement
+Failed to converge with the default optimizer --> refitted using BFGS through _optim_, with a maximum of 10,000 iterations.
+```{r recovery-moderator-time-to-recovery}
+# Test whether the selected recovery-measurement time is related to the effect.
+recovery_time_to_recovery_data <- recovery_primary %>%
+  filter(!is.na(moderator_time_to_recovery_minutes))
+
+# The default optimizer does not converge for this model. try() keeps the
+# documented model specification visible without stopping the complete report.
+recovery_time_to_recovery_model <- try(
+  metafor::rma.mv(
+    yi = yi,
+    V = vi,
+    mods = ~ moderator_time_to_recovery_minutes,
+    random = ~ 1 | study_id/effect_id,
+    method = "REML",
+    test = "t",
+    data = recovery_time_to_recovery_data
+  ),
+  silent = TRUE
+)
+recovery_time_to_recovery_model
+
+# Refit the same model with the BFGS optimizer because the default optimizer
+# documented above did not converge.
+recovery_time_to_recovery_bfgs_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_time_to_recovery_minutes,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_time_to_recovery_data,
+  control = list(
+    optimizer = "optim",
+    optmethod = "BFGS",
+    maxit = 10000
+  )
+)
+summary(recovery_time_to_recovery_bfgs_model, digits = 3)
+```
+
+#### Peak-to-recovery interval
+
+```{r recovery-moderator-peak-to-recovery}
+# Test whether the peak-to-recovery interval is related to the recovery effect.
+recovery_peak_to_recovery_data <- recovery_primary %>%
+  filter(!is.na(moderator_peak_to_recovery_minutes))
+
+recovery_peak_to_recovery_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_peak_to_recovery_minutes,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_peak_to_recovery_data
+)
+summary(recovery_peak_to_recovery_model, digits = 3)
+```
+
+#### Mean age
+
+```{r recovery-moderator-mean-age}
+# Test whether mean participant age is related to the recovery effect.
+recovery_mean_age_data <- recovery_primary %>%
+  filter(!is.na(mean_age_years))
+
+recovery_mean_age_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ mean_age_years,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_mean_age_data
+)
+summary(recovery_mean_age_model, digits = 3)
+```
+
+#### Publication year
+
+```{r recovery-moderator-publication-year}
+# Test whether publication year is related to the recovery effect.
+recovery_publication_year_data <- recovery_primary %>%
+  filter(!is.na(publication_year))
+
+recovery_publication_year_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ publication_year,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_publication_year_data
+)
+summary(recovery_publication_year_model, digits = 3)
+```
+
+#### Study quality
+
+```{r recovery-moderator-study-quality}
+# Test whether overall study quality is related to the recovery effect.
+recovery_quality_data <- recovery_primary %>%
+  filter(!is.na(quality_overall))
+
+recovery_quality_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ quality_overall,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_quality_data
+)
+summary(recovery_quality_model, digits = 3)
+```
+
+### Subgroup analyses
+
+#### Symptom phase (symptomatic versus non-symptomatic)
+
+```{r recovery-moderator-symptom-phase}
+recovery_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  group_by(moderator_symptom_phase) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare recovery effects between the observed symptom-phase groups.
+recovery_symptom_phase_data <- recovery_primary %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = droplevels(factor(moderator_symptom_phase))
+  )
+
+recovery_moderator_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_symptom_phase_data
+)
+summary(recovery_moderator_symptom_phase_model, digits = 3)
+
+# Calculate the conditional estimate and analysis counts for each phase group.
+recovery_non_symptomatic_phase_data <- recovery_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "FOL")
+recovery_symptomatic_phase_data <- recovery_symptom_phase_data %>%
+  filter(moderator_symptom_phase == "LUT")
+
+recovery_non_symptomatic_phase_prediction <- predict(
+  recovery_moderator_symptom_phase_model,
+  newmods = matrix(0, nrow = 1)
+)
+recovery_symptomatic_phase_prediction <- predict(
+  recovery_moderator_symptom_phase_model,
+  newmods = matrix(1, nrow = 1)
+)
+
+# Count each study's analysis sample once within each phase group.
+recovery_non_symptomatic_phase_counts <- analysis_descriptives(
+  recovery_non_symptomatic_phase_data
+)
+recovery_symptomatic_phase_counts <- analysis_descriptives(
+  recovery_symptomatic_phase_data
+)
+
+recovery_symptom_phase_estimates <- bind_rows(
+  tibble(
+    domain = "Stress recovery",
+    symptom_phase = "Non-symptomatic (FOL)",
+    n_effects = recovery_non_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = recovery_non_symptomatic_phase_counts$participants,
+    estimate = as.numeric(recovery_non_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(
+      recovery_non_symptomatic_phase_prediction$se
+    ),
+    ci_lower = as.numeric(recovery_non_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(recovery_non_symptomatic_phase_prediction$ci.ub)
+  ),
+  tibble(
+    domain = "Stress recovery",
+    symptom_phase = "Symptomatic (LUT)",
+    n_effects = recovery_symptomatic_phase_counts$effect_sizes,
+    analysis_sample_size = recovery_symptomatic_phase_counts$participants,
+    estimate = as.numeric(recovery_symptomatic_phase_prediction$pred),
+    standard_error = as.numeric(
+      recovery_symptomatic_phase_prediction$se
+    ),
+    ci_lower = as.numeric(recovery_symptomatic_phase_prediction$ci.lb),
+    ci_upper = as.numeric(recovery_symptomatic_phase_prediction$ci.ub)
+  )
+)
+knitr::kable(recovery_symptom_phase_estimates, digits = 3)
+```
+
+#### Specimen
+Failed to converge with the default optimizer --> refitted using BFGS through _optim_, with a maximum of 10,000 iterations.
+```{r recovery-moderator-specimen}
+recovery_primary %>%
+  filter(!is.na(specimen)) %>%
+  group_by(specimen) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Test whether specimen type is related to the recovery effect.
+recovery_specimen_data <- recovery_primary %>%
+  filter(!is.na(specimen)) %>%
+  mutate(specimen = droplevels(factor(specimen)))
+
+# The default optimizer does not converge for this model. try() documents the
+# attempted model and allows the remaining analyses to continue.
+recovery_specimen_model <- try(
+  metafor::rma.mv(
+    yi = yi,
+    V = vi,
+    mods = ~ specimen,
+    random = ~ 1 | study_id/effect_id,
+    method = "REML",
+    test = "t",
+    data = recovery_specimen_data
+  ),
+  silent = TRUE
+)
+recovery_specimen_model
+
+# Refit the same model with the BFGS optimizer because the default optimizer
+# documented above did not converge.
+recovery_specimen_bfgs_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ specimen,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_specimen_data,
+  control = list(
+    optimizer = "optim",
+    optmethod = "BFGS",
+    maxit = 10000
+  )
+)
+summary(recovery_specimen_bfgs_model, digits = 3)
+```
+
+#### PMD subtype
+
+```{r recovery-moderator-pmd-subtype}
+recovery_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  group_by(pmd_subtype) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare recovery effects between the observed PMD subtypes.
+recovery_pmd_subtype_data <- recovery_primary %>%
+  filter(!is.na(pmd_subtype)) %>%
+  mutate(pmd_subtype = droplevels(factor(pmd_subtype)))
+
+recovery_pmd_subtype_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ pmd_subtype,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_pmd_subtype_data
+)
+summary(recovery_pmd_subtype_model, digits = 3)
+```
+
+#### PMD assessment
+
+```{r recovery-moderator-pmd-assessment}
+recovery_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  group_by(pmd_assessment) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Check why PMD assessment cannot be used as a recovery moderator.
+recovery_pmd_assessment_data <- recovery_primary %>%
+  filter(!is.na(pmd_assessment)) %>%
+  mutate(pmd_assessment = droplevels(factor(pmd_assessment)))
+
+recovery_pmd_assessment_status <- tibble(
+  moderator = "pmd_assessment",
+  n_studies = n_distinct(recovery_pmd_assessment_data$study_id),
+  n_values = n_distinct(recovery_pmd_assessment_data$pmd_assessment),
+  status = "Not estimable: fewer than two observed values or studies."
+)
+knitr::kable(recovery_pmd_assessment_status)
+```
+
+#### Stress task
+
+```{r recovery-moderator-stress-task}
+recovery_primary %>%
+  filter(!is.na(moderator_stress_task)) %>%
+  group_by(moderator_stress_task) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare recovery effects between the observed stress tasks.
+recovery_stress_task_data <- recovery_primary %>%
+  filter(!is.na(moderator_stress_task)) %>%
+  mutate(
+    moderator_stress_task = droplevels(factor(moderator_stress_task))
+  )
+
+recovery_stress_task_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_stress_task,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_stress_task_data
+)
+summary(recovery_stress_task_model, digits = 3)
+```
+
+#### Time of day
+
+```{r recovery-moderator-time-of-day}
+recovery_primary %>%
+  filter(!is.na(moderator_time_of_day)) %>%
+  group_by(moderator_time_of_day) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare recovery effects between the observed times of day.
+recovery_time_of_day_data <- recovery_primary %>%
+  filter(!is.na(moderator_time_of_day)) %>%
+  mutate(
+    moderator_time_of_day = droplevels(factor(moderator_time_of_day))
+  )
+
+recovery_time_of_day_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_time_of_day,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_time_of_day_data
+)
+summary(recovery_time_of_day_model, digits = 3)
+```
+
+#### Psychiatric comorbidity
+
+```{r recovery-moderator-psychiatric-comorbidity}
+recovery_primary %>%
+  filter(!is.na(comorbidity_moderator)) %>%
+  group_by(comorbidity_moderator) %>%
+  summarise(studies = n_distinct(study_id), effect_sizes = n(), .groups = "drop")
+
+# Compare recovery effects according to psychiatric-comorbidity handling,
+# retaining studies that did not report this information as a separate group.
+recovery_comorbidity_data <- recovery_primary %>%
+  filter(!is.na(comorbidity_moderator)) %>%
+  mutate(
+    comorbidity_moderator = droplevels(factor(comorbidity_moderator))
+  )
+
+recovery_comorbidity_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ comorbidity_moderator,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_comorbidity_data
+)
+summary(recovery_comorbidity_model, digits = 3)
+```
+
+## Visualization
+
+### Forest plot by symptom phase
+
+```{r recovery-forest-symptom-phases-combined, fig.width=9, fig.height=8.9}
+# Reapply the common cycle-window rules instead of using stored phase codes.
+recovery_forest_phase_data <- add_cycle_window(recovery_primary) %>%
+  filter(!is.na(moderator_symptom_phase)) %>%
+  mutate(
+    moderator_symptom_phase = factor(
+      moderator_symptom_phase,
+      levels = c("non-symptomatic", "symptomatic")
+    )
+  )
+
+# Fit one joint moderator model so both phase summaries come from the same model.
+recovery_symptom_phase_model <- metafor::rma.mv(
+  yi = yi,
+  V = vi,
+  mods = ~ moderator_symptom_phase,
+  random = ~ 1 | study_id/effect_id,
+  method = "REML",
+  test = "t",
+  data = recovery_forest_phase_data
+)
+
+# Keep the two phase datasets separate for the study rows in each panel.
+recovery_non_symptomatic_plot_data <- recovery_forest_phase_data %>%
+  filter(moderator_symptom_phase == "non-symptomatic")
+recovery_symptomatic_plot_data <- recovery_forest_phase_data %>%
+  filter(moderator_symptom_phase == "symptomatic")
+
+stopifnot(
+  nrow(recovery_non_symptomatic_plot_data) > 0,
+  nrow(recovery_symptomatic_plot_data) > 0,
+  identical(
+    colnames(recovery_symptom_phase_model$X),
+    c("intrcpt", "moderator_symptom_phasesymptomatic")
+  )
+)
+
+# Create the non-symptomatic panel. A moderator value of 0 selects this group.
+recovery_non_symptomatic_forest <- create_multilevel_forest_plot(
+  data = recovery_non_symptomatic_plot_data,
+  model = recovery_symptom_phase_model,
+  newmods = matrix(0, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Non-Symptomatic Phases",
+  x_label = "Morris g[PPC2] for peak minus recovery",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Create the symptomatic panel. A moderator value of 1 selects this group.
+recovery_symptomatic_forest <- create_multilevel_forest_plot(
+  data = recovery_symptomatic_plot_data,
+  model = recovery_symptom_phase_model,
+  newmods = matrix(1, nrow = 1),
+  study_id = "study_id",
+  yi = "yi",
+  vi = "vi",
+  author = "author",
+  year = "publication_year",
+  title = "Symptomatic Phases",
+  x_label = "Morris g[PPC2] for peak minus recovery",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  digits = 2,
+  diamond_colour = "grey55",
+  summary_line_colour = "grey55",
+  title_size = 13
+)
+
+# Use one x-axis range for the overall and both phase-specific panels.
+recovery_forest_x_limits <- common_forest_x_limits(
+  list(recovery_non_symptomatic_forest, recovery_symptomatic_forest),
+  recovery_model
+)
+recovery_non_symptomatic_forest <- apply_forest_x_limits(
+  recovery_non_symptomatic_forest,
+  recovery_forest_x_limits
+)
+recovery_symptomatic_forest <- apply_forest_x_limits(
+  recovery_symptomatic_forest,
+  recovery_forest_x_limits
+)
+
+# Create the compact top panel containing the overall stress-recovery effect.
+recovery_overall_forest <- create_overall_summary_forest_plot(
+  model = recovery_model,
+  title = "Post-Stressor Recovery",
+  x_label = "Morris g[PPC2] for peak minus recovery",
+  direction_left = "Less pronounced decline in PMD",
+  direction_right = "More pronounced decline in PMD",
+  x_limits = recovery_forest_x_limits,
+  digits = 2
+)
+
+# Allow more vertical space when a phase contains more independent studies.
+recovery_forest_layout <- combined_forest_layout(
+  recovery_non_symptomatic_plot_data,
+  recovery_symptomatic_plot_data,
+  study_id = "study_id"
+)
+recovery_combined_forest <- combine_cycle_window_forest_plots(
+  recovery_non_symptomatic_forest,
+  recovery_symptomatic_forest,
+  recovery_overall_forest,
+  panel_heights = recovery_forest_layout$panel_heights
+)
+
+# Draw the combined publication-style forest plot in the report.
+grid::grid.newpage()
+grid::grid.draw(recovery_combined_forest)
+
+# save as PDF for publication
+ggplot2::ggsave(
+  filename = file.path("figures", "Fig3b_recovery_combined_forest.pdf"),
+  plot = recovery_combined_forest,
+  device = grDevices::cairo_pdf,
+  width = 9,
+  height = 8.9,
+  units = "in",
+  limitsize = FALSE
+)
+```
+
+### Sunset funnel plot
+
+```{r recovery-sunset}
+# Show stress-recovery effect precision and power in a sunset funnel plot.
+sunset_plot(recovery_primary, recovery_model)
+```
+
+
+## Create figures for publication
+```{r}
+library(cowplot)
+
+panel_width <- 9
+gap_width <- 0.5   # Increase for more space
+
+panel_height <- max(
+  car_forest_layout$total_height,
+  diurnal_forest_layout$total_height,
+  ufc_forest_layout$total_height,
+  reactivity_forest_layout$total_height,
+  recovery_forest_layout$total_height
+)
+
+# Figure 2: three plots side by side
+figure_2 <- cowplot::plot_grid(
+  plotlist = list(
+    car_combined_forest,
+    NULL,
+    diurnal_combined_forest,
+    NULL,
+    ufc_combined_forest
+  ),
+  labels = c("A", "", "B", "", "C"),
+  nrow = 1,
+  rel_widths = c(
+    panel_width, gap_width,
+    panel_width, gap_width,
+    panel_width
+  ),
+  label_x = 0.005,
+  label_y = 0.995,
+  hjust = 0,
+  vjust = 1,
+  label_size = 16,
+  label_fontface = "bold"
+)
+
+# Figure 3: two plots side by side
+figure_3 <- cowplot::plot_grid(
+  plotlist = list(
+    reactivity_combined_forest,
+    NULL,
+    recovery_combined_forest
+  ),
+  labels = c("A", "", "B"),
+  nrow = 1,
+  rel_widths = c(
+    panel_width, gap_width,
+    panel_width
+  ),
+  label_x = 0.005,
+  label_y = 0.995,
+  hjust = 0,
+  vjust = 1,
+  label_size = 16,
+  label_fontface = "bold"
+)
+
+ggplot2::ggsave(
+  file.path("figures", "Figure_2.pdf"),
+  plot = figure_2,
+  device = grDevices::cairo_pdf,
+  width = 3 * panel_width + 2 * gap_width,
+  height = panel_height,
+  units = "in",
+  limitsize = FALSE
+)
+
+ggplot2::ggsave(
+  file.path("figures", "Figure_3.pdf"),
+  plot = figure_3,
+  device = grDevices::cairo_pdf,
+  width = 2 * panel_width + gap_width,
+  height = panel_height,
+  units = "in",
+  limitsize = FALSE
+)
+```
+
+

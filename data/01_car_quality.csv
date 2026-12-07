@@ -1,0 +1,126 @@
+domain,study_id,author,publication_year,quality_item,quality_component,judgement_original,judgement_used,applicable,item_maximum,excluded_from_denominator,points_awarded
+CAR,#9,Ozgocer,2017,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,PMS: Prospective assessment,pmd,unclear,unclear,TRUE,2,FALSE,1
+CAR,#9,Ozgocer,2017,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort design (CAR): Related to awakening time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort accuracy: Instructions for adherence to time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort state: Medication affecting HPA axis,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort trait: Psychiatric comorbidities,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#9,Ozgocer,2017,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#9,Ozgocer,2017,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,PMS: Validated assessment tool,pmd,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+CAR,#22,Hou,2019,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,MC: Gynecologic conditions / surgeries,pmd,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,Cort design (CAR): Related to awakening time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort accuracy: Instructions for adherence to time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#22,Hou,2019,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#22,Hou,2019,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,PMS: Prospective assessment,pmd,high,high,TRUE,2,FALSE,0
+CAR,#32,Beddig,2019,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,MC: Gynecologic conditions / surgeries,pmd,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort design (basal): Repeated sampling over consecutive days,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort design (CAR): Related to awakening time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort accuracy: Instructions for adherence to time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: Lifetime trauma,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#32,Beddig,2019,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#32,Beddig,2019,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#32,Beddig,2019,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,General: Study aims defined,study,unclear,unclear,TRUE,1,TRUE,0
+CAR,#73,Nayman,2024,General: Eligibility criteria,study,unclear,unclear,TRUE,1,TRUE,0
+CAR,#73,Nayman,2024,"General: Methods, Reproducibility",study,unclear,unclear,TRUE,1,TRUE,0
+CAR,#73,Nayman,2024,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,PMS: Prospective assessment,pmd,high,high,TRUE,2,FALSE,0
+CAR,#73,Nayman,2024,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,MC: Gynecologic conditions / surgeries,pmd,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort design (basal): Repeated sampling over consecutive days,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort design (CAR): Related to awakening time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+CAR,#73,Nayman,2024,Cort state: Confounding influences,cortisol,unclear,unclear,TRUE,1,TRUE,0
+CAR,#73,Nayman,2024,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#73,Nayman,2024,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#73,Nayman,2024,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#73,Nayman,2024,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#73,Nayman,2024,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#1585,Hoffmann,2025,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,PMS: Prospective assessment,pmd,high,high,TRUE,2,FALSE,0
+CAR,#1585,Hoffmann,2025,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+CAR,#1585,Hoffmann,2025,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#1585,Hoffmann,2025,Cort design (CAR): Related to awakening time,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort accuracy: Instructions for adherence to time,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#1585,Hoffmann,2025,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+CAR,#1585,Hoffmann,2025,Cort trait: Chronic stress,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+CAR,#1585,Hoffmann,2025,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0

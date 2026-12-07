@@ -1,0 +1,116 @@
+domain,study_id,author,publication_year,quality_item,quality_component,judgement_original,judgement_used,applicable,item_maximum,excluded_from_denominator,points_awarded
+stress recovery,#5,Barone,2024,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+stress recovery,#5,Barone,2024,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#5,Barone,2024,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#5,Barone,2024,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#5,Barone,2024,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#5,Barone,2024,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#5,Barone,2024,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#5,Barone,2024,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,PMS: Validated assessment tool,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#27,Roca,2003,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+stress recovery,#27,Roca,2003,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,MC: Gynecologic conditions / surgeries,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#27,Roca,2003,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#27,Roca,2003,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#27,Roca,2003,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#27,Roca,2003,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#27,Roca,2003,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+stress recovery,#33,Oda,2007,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,MC: Regularity of menstrual cycles,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+stress recovery,#33,Oda,2007,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#33,Oda,2007,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Psychiatric comorbidities,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#33,Oda,2007,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+stress recovery,#34,Huang,2015,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+stress recovery,#34,Huang,2015,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#34,Huang,2015,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#34,Huang,2015,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+stress recovery,#37,Hamidovic,2024,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort state: Confounding influences,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort state (blood): Acute stress reaction to venipuncture,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort trait: Habitual smoking,cortisol,low,low,TRUE,1,FALSE,1
+stress recovery,#37,Hamidovic,2024,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+stress recovery,#37,Hamidovic,2024,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1

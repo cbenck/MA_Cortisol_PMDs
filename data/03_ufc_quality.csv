@@ -1,0 +1,136 @@
+domain,study_id,author,publication_year,quality_item,quality_component,judgement_original,judgement_used,applicable,item_maximum,excluded_from_denominator,points_awarded
+UFC,#40,Zou,2025,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+UFC,#40,Zou,2025,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,MC: Hormonal contraception,pmd,high,high,TRUE,1,FALSE,0
+UFC,#40,Zou,2025,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,MC: Pregnancy and breastfeeding,pmd,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+UFC,#40,Zou,2025,Cort design (basal): Repeated sampling over consecutive days,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#40,Zou,2025,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#40,Zou,2025,Cort accuracy (urine): Volume assessment,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort accuracy (urine): Creatinine assessment,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort state (blood): Acute stress reaction to venipuncture,cortisol,low,not applicable,FALSE,1,TRUE,0
+UFC,#40,Zou,2025,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort trait: Lifetime trauma,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#40,Zou,2025,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#40,Zou,2025,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#40,Zou,2025,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+UFC,#51,Mortola,1989,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#51,Mortola,1989,Cort accuracy (urine): Volume assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#51,Mortola,1989,Cort accuracy (urine): Creatinine assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#51,Mortola,1989,Cort state: Confounding influences,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#51,Mortola,1989,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#51,Mortola,1989,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#51,Mortola,1989,Cort trait: Habitual drinking or drug use,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,PMS: Prospective assessment,pmd,low,low,TRUE,2,FALSE,2
+UFC,#338,Rabin,1990,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,MC: Hormonal contraception,pmd,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,MC: Regularity of menstrual cycles,pmd,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort design (basal): Repeated sampling over consecutive days,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,Cort design: Defined time point of sampling,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort accuracy: Instructions for adherence to time,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort accuracy (urine): Volume assessment,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort accuracy (urine): Creatinine assessment,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort state: Confounding influences,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort state: Medication affecting HPA axis,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#338,Rabin,1990,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,Cort trait: BMI,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#338,Rabin,1990,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort trait: Somatic diseases,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#338,Rabin,1990,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,PMS: Prospective assessment,pmd,high,high,TRUE,2,FALSE,0
+UFC,#398,Haskett,1984,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,MC: Biological assessment of menstrual cycle phase,pmd,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,MC: Hormonal contraception,pmd,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,MC: Regularity of menstrual cycles,pmd,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort design (basal): Repeated sampling over consecutive days,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#398,Haskett,1984,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,Cort accuracy: Instructions for adherence to time,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort accuracy (urine): Volume assessment,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort accuracy (urine): Creatinine assessment,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort state: Confounding influences,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#398,Haskett,1984,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,Cort state (blood): Acute stress reaction to venipuncture,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#398,Haskett,1984,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#398,Haskett,1984,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#398,Haskett,1984,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,General: Study aims defined,study,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,General: Eligibility criteria,study,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,"General: Methods, Reproducibility",study,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,PMS: Validated assessment tool,pmd,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,PMS: Prospective assessment,pmd,high,high,TRUE,2,FALSE,0
+UFC,#412,Steiner,1984,MC: General assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,MC: Biological assessment of menstrual cycle phase,pmd,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,MC: Hormonal contraception,pmd,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,MC: Regularity of menstrual cycles,pmd,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,MC: Pregnancy and breastfeeding,pmd,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,MC: Gynecologic conditions / surgeries,pmd,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort design (basal): Repeated sampling over consecutive days,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort design: Defined time point of sampling,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,Cort accuracy: Instructions for adherence to time,cortisol,unclear,unclear,TRUE,1,TRUE,0
+UFC,#412,Steiner,1984,Cort accuracy (urine): Volume assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#412,Steiner,1984,Cort accuracy (urine): Creatinine assessment,cortisol,unclear,not applicable,FALSE,1,TRUE,0
+UFC,#412,Steiner,1984,Cort state: Confounding influences,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort state: Medication affecting HPA axis,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,Cort state (blood): Acute stress reaction to venipuncture,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort trait: Age,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,Cort trait: BMI,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort trait: Psychiatric comorbidities,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,Cort trait: Lifetime trauma,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort trait: Chronic stress,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort trait: Habitual smoking,cortisol,high,high,TRUE,1,FALSE,0
+UFC,#412,Steiner,1984,Cort trait: Somatic diseases,cortisol,low,low,TRUE,1,FALSE,1
+UFC,#412,Steiner,1984,Cort trait: Habitual drinking or drug use,cortisol,high,high,TRUE,1,FALSE,0
