@@ -19,7 +19,7 @@ This repository contains the data and analysis code accompanying the following m
 | `data/02_diurnal_decline_effect_sizes.csv` | Diurnal-decline analysis and review data. |
 | `data/03_ufc_effect_sizes.csv` | Urinary free cortisol (UFC) analysis and review data. |
 | `data/04_stress_reactivity_effect_sizes.csv` | Stress-reactivity analysis and review data. |
-| `data/05_stress_recovery_effect_sizes.csv` | Stress-reactivity analysis and review data. |
+| `data/05_stress_recovery_effect_sizes.csv` | Post-stressor recovery analysis and review data. |
 | `data/06_pharmacological_challenge_data.csv` | Pharmacological-challenge review data (only part of qualitative review). |
 | `data/*_quality.csv` | Item-level quality assessments per cortisol domain used to calculate study-quality indices. |
 
