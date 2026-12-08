@@ -13,15 +13,15 @@ This repository contains the data and analysis code accompanying the following m
 
 | Path | Contents |
 |---|---|
-| `COR_PMS_reproducible_analysis.Rmd` | Reproducible analysis notebook. |
-| `COR_PMS_reproducible_analysis.html` | Rendered version of the notebook. |
-| `data/01_car_effect_sizes.csv` | Cortisol awakening response (CAR) analysis and review rows. |
-| `data/02_diurnal_decline_effect_sizes.csv` | Diurnal-decline analysis and review rows. |
-| `data/03_ufc_effect_sizes.csv` | Urinary free cortisol (UFC) analysis and review rows. |
-| `data/04_stress_reactivity_effect_sizes.csv` | Stress-reactivity and cortisol-level analysis rows. |
-| `data/05_stress_recovery_effect_sizes.csv` | Stress-recovery and recovery-level analysis rows. |
-| `data/06_pharmacological_challenge_data.csv` | Pharmacological-challenge results summarized descriptively. |
-| `data/*_quality.csv` | Item-level quality assessments used to calculate study-quality indices. |
+| `COR_PMS_reproducible_analysis.Rmd` | Analysis notebook containing the commented analysis code. |
+| `COR_PMS_reproducible_analysis.html` | Rendered version of the notebook - for display of the code and results without runnning the code yourself. |
+| `data/01_car_effect_sizes.csv` | Cortisol awakening response (CAR) analysis and review data. |
+| `data/02_diurnal_decline_effect_sizes.csv` | Diurnal-decline analysis and review data. |
+| `data/03_ufc_effect_sizes.csv` | Urinary free cortisol (UFC) analysis and review data. |
+| `data/04_stress_reactivity_effect_sizes.csv` | Stress-reactivity analysis and review data. |
+| `data/05_stress_recovery_effect_sizes.csv` | Stress-reactivity analysis and review data. |
+| `data/06_pharmacological_challenge_data.csv` | Pharmacological-challenge review data (only part of qualitative review). |
+| `data/*_quality.csv` | Item-level quality assessments per cortisol domain used to calculate study-quality indices. |
 
 ## How to reproduce the analyses
 
